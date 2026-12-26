@@ -1,0 +1,1458 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>五子棋 · 3D 清新对弈</title>
+  <style>
+    :root {
+      --bg-1: #e9f7f0;
+      --bg-2: #e4f1fb;
+      --bg-3: #fff6e8;
+      --card: rgba(255, 255, 255, 0.78);
+      --card-border: rgba(255, 255, 255, 0.95);
+      --ink: #2d4a43;
+      --ink-soft: #6d8a82;
+      --mint: #6fbfa0;
+      --mint-deep: #4ea588;
+      --mint-light: #e3f5ed;
+      --coral: #ff8b7b;
+      --coral-light: #ffece8;
+      --shadow: 0 10px 32px rgba(74, 122, 108, 0.12), 0 2px 6px rgba(74, 122, 108, 0.06);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: "PingFang SC", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
+      color: var(--ink);
+      background: linear-gradient(135deg, var(--bg-1) 0%, var(--bg-2) 55%, var(--bg-3) 100%);
+      user-select: none;
+    }
+
+    #scene-container {
+      position: fixed;
+      inset: 0;
+      touch-action: none;
+    }
+
+    .panel {
+      position: fixed;
+      background: var(--card);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--card-border);
+      border-radius: 22px;
+      box-shadow: var(--shadow);
+    }
+
+    /* 左侧控制面板 */
+    .control-panel {
+      top: 24px;
+      left: 24px;
+      width: 268px;
+      padding: 22px 22px 18px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .brand-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 14px;
+      background: linear-gradient(145deg, #ffffff, #e8f6ef);
+      box-shadow: 0 4px 12px rgba(110, 191, 160, 0.2);
+      position: relative;
+      flex-shrink: 0;
+    }
+    .brand-icon::before, .brand-icon::after {
+      content: "";
+      position: absolute;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+    }
+    .brand-icon::before {
+      background: radial-gradient(circle at 32% 30%, #555, #1b1f1e 65%);
+      top: 8px; left: 8px;
+      box-shadow: 0 3px 5px rgba(0,0,0,0.25);
+    }
+    .brand-icon::after {
+      background: radial-gradient(circle at 32% 30%, #ffffff, #e5e2da 70%);
+      bottom: 8px; right: 8px;
+      box-shadow: 0 3px 6px rgba(0,0,0,0.16);
+    }
+
+    .brand-title {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      margin: 0;
+    }
+    .brand-sub {
+      font-size: 12px;
+      color: var(--ink-soft);
+      margin: 3px 0 0;
+      letter-spacing: 0.5px;
+    }
+
+    .section-label {
+      font-size: 12px;
+      color: var(--ink-soft);
+      font-weight: 600;
+      margin: 16px 0 8px;
+      letter-spacing: 1px;
+    }
+
+    .seg {
+      display: flex;
+      background: rgba(111, 191, 160, 0.1);
+      border-radius: 14px;
+      padding: 4px;
+      gap: 4px;
+    }
+    .seg button {
+      flex: 1;
+      border: none;
+      background: transparent;
+      color: var(--ink-soft);
+      font-size: 14px;
+      font-weight: 600;
+      padding: 9px 6px;
+      border-radius: 11px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      font-family: inherit;
+    }
+    .seg button:hover { color: var(--ink); }
+    .seg button.active {
+      background: #ffffff;
+      color: var(--mint-deep);
+      box-shadow: 0 3px 10px rgba(78, 165, 136, 0.16);
+    }
+
+    #side-select-wrap.hidden { display: none; }
+
+    .status-card {
+      margin-top: 18px;
+      padding: 14px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, rgba(227, 245, 237, 0.85), rgba(232, 243, 253, 0.85));
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-height: 64px;
+    }
+    .status-stone {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      transition: transform 0.25s ease;
+    }
+    .status-stone.black {
+      background: radial-gradient(circle at 32% 28%, #6a7370, #1d2220 60%, #101312);
+      box-shadow: 0 5px 10px rgba(0,0,0,0.25);
+    }
+    .status-stone.white {
+      background: radial-gradient(circle at 32% 28%, #ffffff, #eceae4 65%, #d4d1c8);
+      box-shadow: 0 5px 10px rgba(0,0,0,0.14);
+    }
+    .status-stone.win { animation: pulse 1s infinite ease-in-out; }
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.14); }
+    }
+
+    .status-title { font-size: 15px; font-weight: 700; }
+    .status-desc { font-size: 12px; color: var(--ink-soft); margin-top: 3px; }
+
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 14px;
+    }
+    .btn {
+      border: 1px solid rgba(111, 191, 160, 0.25);
+      background: rgba(255, 255, 255, 0.85);
+      color: var(--ink);
+      font-size: 14px;
+      font-weight: 600;
+      padding: 10px 8px;
+      border-radius: 13px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      font-family: inherit;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .btn:hover { background: var(--mint-light); border-color: var(--mint); transform: translateY(-1px); }
+    .btn:active { transform: translateY(0); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+    .btn.primary {
+      grid-column: span 2;
+      background: linear-gradient(135deg, var(--mint), var(--mint-deep));
+      border: none;
+      color: #fff;
+      box-shadow: 0 6px 16px rgba(78, 165, 136, 0.28);
+    }
+    .btn.primary:hover { filter: brightness(1.05); background: linear-gradient(135deg, var(--mint), var(--mint-deep)); }
+
+    .stats {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px dashed rgba(109, 138, 130, 0.22);
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--ink-soft);
+    }
+    .stats b { color: var(--ink); font-weight: 700; }
+
+    /* 底部提示 */
+    .bottom-bar {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 9px 20px;
+      border-radius: 999px;
+      font-size: 12px;
+      color: var(--ink-soft);
+      white-space: nowrap;
+      display: flex;
+      gap: 16px;
+      align-items: center;
+    }
+    .bottom-bar kbd {
+      background: rgba(111, 191, 160, 0.13);
+      color: var(--mint-deep);
+      border-radius: 5px;
+      padding: 1px 6px;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    /* 顶部右侧小工具 */
+    .top-tools {
+      top: 24px;
+      right: 24px;
+      padding: 8px;
+      display: flex;
+      gap: 6px;
+    }
+    .icon-btn {
+      border: none;
+      background: transparent;
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 12px;
+      border-radius: 12px;
+      cursor: pointer;
+      font-family: inherit;
+      transition: background 0.2s;
+    }
+    .icon-btn:hover { background: var(--mint-light); }
+
+    /* 胜利弹窗 */
+    .win-banner {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0.85);
+      padding: 32px 44px;
+      text-align: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+      z-index: 10;
+    }
+    .win-banner.show {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translate(-50%, -50%) scale(1);
+    }
+    .win-banner h2 {
+      margin: 12px 0 6px;
+      font-size: 30px;
+      letter-spacing: 3px;
+    }
+    .win-banner p {
+      margin: 0 0 22px;
+      color: var(--ink-soft);
+      font-size: 14px;
+    }
+    .win-stones {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+    }
+    .win-stones span {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .win-stones span.b { background: radial-gradient(circle at 32% 28%, #6a7370, #1d2220 65%); box-shadow: 0 4px 8px rgba(0,0,0,0.22); }
+    .win-stones span.w { background: radial-gradient(circle at 32% 28%, #fff, #e5e2da 70%); box-shadow: 0 4px 8px rgba(0,0,0,0.12); }
+
+    /* 撒花彩带 */
+    .confetti {
+      position: fixed;
+      top: -12px;
+      width: 10px;
+      height: 16px;
+      border-radius: 3px;
+      pointer-events: none;
+      z-index: 20;
+      animation: fall linear forwards;
+    }
+    @keyframes fall {
+      to { transform: translate3d(var(--dx), 108vh, 0) rotate(720deg); opacity: 0.9; }
+    }
+
+    .thinking-dots::after {
+      content: "";
+      display: inline-block;
+      width: 1.2em;
+      text-align: left;
+      animation: dots 1.2s steps(4, end) infinite;
+    }
+    @keyframes dots {
+      0% { content: ""; }
+      25% { content: "."; }
+      50% { content: ".."; }
+      75% { content: "..."; }
+    }
+
+    @media (max-width: 720px) {
+      .control-panel {
+        top: 12px; left: 12px; right: 12px;
+        width: auto; padding: 12px 14px;
+        border-radius: 18px;
+      }
+      .brand { margin-bottom: 8px; gap: 8px; }
+      .brand-icon { width: 32px; height: 32px; border-radius: 10px; }
+      .brand-icon::before, .brand-icon::after { width: 11px; height: 11px; }
+      .brand-icon::before { top: 6px; left: 6px; }
+      .brand-icon::after { bottom: 6px; right: 6px; }
+      .brand-title { font-size: 18px; }
+      .brand-sub { display: none; }
+      .section-label { margin: 8px 0 5px; font-size: 11px; }
+      .seg button { padding: 6px 4px; font-size: 13px; }
+      .status-card { margin-top: 10px; min-height: 50px; padding: 9px 12px; }
+      .status-stone { width: 26px; height: 26px; }
+      .status-title { font-size: 13px; }
+      .status-desc { font-size: 11px; }
+      .btn-row { margin-top: 10px; gap: 8px; }
+      .btn { padding: 8px 6px; font-size: 13px; }
+      .stats { display: none; }
+      .bottom-bar { bottom: 10px; font-size: 11px; padding: 7px 14px; gap: 10px; }
+      .bottom-bar .desktop-only { display: none; }
+      .top-tools { top: auto; bottom: 52px; right: 12px; }
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="scene-container"></div>
+
+  <aside class="panel control-panel" id="control-panel">
+    <div class="brand">
+      <div class="brand-icon"></div>
+      <div>
+        <h1 class="brand-title">五子棋</h1>
+        <p class="brand-sub">3D 立体棋盘 · 清新对弈</p>
+      </div>
+    </div>
+
+    <div class="section-label">对局模式</div>
+    <div class="seg" id="mode-seg">
+      <button data-mode="pvp" class="active">人人对弈</button>
+      <button data-mode="pve">人机对弈</button>
+    </div>
+
+    <div id="side-select-wrap" class="hidden">
+      <div class="section-label">执子选择（黑棋先手）</div>
+      <div class="seg" id="side-seg">
+        <button data-side="1" class="active">玩家执黑</button>
+        <button data-side="-1">玩家执白</button>
+      </div>
+    </div>
+
+    <div class="status-card">
+      <div class="status-stone black" id="status-stone"></div>
+      <div>
+        <div class="status-title" id="status-title">黑方回合</div>
+        <div class="status-desc" id="status-desc">点击棋盘交叉点落子</div>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn primary" id="btn-restart">＋ 新一局</button>
+      <button class="btn" id="btn-undo">悔棋</button>
+      <button class="btn" id="btn-reset-view">视角复位</button>
+    </div>
+
+    <div class="stats">
+      <span>手数 <b id="move-count">0</b></span>
+      <span>棋盘 <b>15 × 15</b></span>
+      <span>规则 <b>五连即胜</b></span>
+    </div>
+  </aside>
+
+  <div class="panel top-tools">
+    <button class="icon-btn" id="btn-toggle-panel" title="收起/展开左侧控制面板">收起面板</button>
+    <button class="icon-btn" id="btn-sound" title="开关音效">音效：开</button>
+  </div>
+
+  <div class="panel bottom-bar">
+    <span>点击落子</span>
+    <span>拖拽旋转</span>
+    <span class="desktop-only">右键平移</span>
+    <span class="desktop-only">滚轮缩放</span>
+  </div>
+
+  <div class="panel win-banner" id="win-banner">
+    <div class="win-stones" id="win-stones"></div>
+    <h2 id="win-title">黑方胜利！</h2>
+    <p id="win-sub">精彩的对局</p>
+    <button class="btn primary" id="btn-play-again" style="width:100%">再来一局</button>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // ==================== 常量与状态 ====================
+    const BOARD_N = 15;            // 15x15 路
+    const HALF = (BOARD_N - 1) / 2; // 7
+    const SPACING = 1.0;           // 相邻交叉点间距
+    const BOARD_SIZE = BOARD_N + 2; // 物理边长 17（留 1 格边距）
+    const STONE_R = 0.44;
+    const STONE_H = STONE_R * 0.52; // 压扁比例后的半高
+
+    const EMPTY = 0, BLACK = 1, WHITE = -1;
+
+    /** @type {number[][]} 0 空，1 黑，-1 白 */
+    let board = createEmptyBoard();
+    /** @type {{r:number, c:number, player:number, mesh:THREE.Group}[]} */
+    let moveHistory = [];
+    let currentPlayer = BLACK;
+    let gameOver = false;
+    let mode = 'pvp'; // 'pvp' | 'pve'
+    let humanSide = BLACK; // 人机模式下玩家执子颜色
+    let aiThinking = false;
+    let aiTimer = null;
+    let winningCells = [];
+    let soundEnabled = true;
+
+    function createEmptyBoard() {
+      return Array.from({ length: BOARD_N }, () => new Array(BOARD_N).fill(EMPTY));
+    }
+
+    // ==================== 音效（Web Audio 合成，无需外部文件） ====================
+    let audioCtx = null;
+    function ensureAudio() {
+      if (!soundEnabled) return null;
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    }
+
+    function playStoneSound() {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      // 低频木鱼般共鸣
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(420, now);
+      osc.frequency.exponentialRampToValueAtTime(135, now + 0.075);
+      gain.gain.setValueAtTime(0.32, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.13);
+
+      // 短促敲击噪声
+      const bufferSize = Math.floor(ctx.sampleRate * 0.03);
+      const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufferSize, 3);
+      const noise = ctx.createBufferSource();
+      noise.buffer = buffer;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = 1800;
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(0.35, now);
+      noise.connect(filter).connect(ng).connect(ctx.destination);
+      noise.start(now);
+    }
+
+    function playWinSound() {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((freq, i) => {
+        const t = ctx.currentTime + i * 0.11;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.exponentialRampToValueAtTime(0.22, t + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.6);
+      });
+    }
+
+    // ==================== Three.js 场景 ====================
+    const container = document.getElementById('scene-container');
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 200);
+    let DEFAULT_TARGET = new THREE.Vector3();
+    let DEFAULT_CAM_POS = new THREE.Vector3();
+
+    // 计算不被控制面板/底栏遮挡的空白矩形（CSS 像素）
+    function getFreeRect() {
+      const W = window.innerWidth, H = window.innerHeight;
+      const panel = document.getElementById('control-panel');
+      const panelVisible = panel && getComputedStyle(panel).display !== 'none';
+      if (panelVisible && W > 720) {
+        const pr = panel.getBoundingClientRect();
+        return { left: pr.right + 20, right: W - 24, top: 24, bottom: H - 64 };
+      }
+      if (panelVisible) {
+        const pr = panel.getBoundingClientRect();
+        return { left: 14, right: W - 14, top: pr.bottom + 14, bottom: H - 56 };
+      }
+      return { left: 20, right: W - 20, top: 24, bottom: H - 56 };
+    }
+
+    // 自适应取景：迭代调整距离与观察点，让棋盘完整居中在右侧空白安全区内
+    function computeDefaultView() {
+      const W = window.innerWidth, H = window.innerHeight;
+      camera.aspect = W / H;
+      camera.updateProjectionMatrix();
+      const rect = getFreeRect();
+      const dir = new THREE.Vector3(0, 19.5, 15.8).normalize();
+      const tmpCam = new THREE.PerspectiveCamera(camera.fov, camera.aspect, 0.1, 500);
+
+      // 棋盘包围盒的 8 个角点（含底座厚度余量）
+      const corners = [];
+      for (const x of [-8.8, 8.8])
+        for (const y of [-0.3, 1.2])
+          for (const z of [-8.8, 8.8]) corners.push(new THREE.Vector3(x, y, z));
+
+      const measure = (pos, target) => {
+        tmpCam.position.copy(pos);
+        tmpCam.lookAt(target);
+        tmpCam.updateMatrixWorld(true);
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        const v = new THREE.Vector3();
+        for (const c of corners) {
+          v.copy(c).project(tmpCam);
+          const sx = (v.x + 1) / 2 * W;
+          const sy = (1 - v.y) / 2 * H;
+          if (sx < minX) minX = sx; if (sx > maxX) maxX = sx;
+          if (sy < minY) minY = sy; if (sy > maxY) maxY = sy;
+        }
+        return { minX, maxX, minY, maxY, cx: (minX + maxX) / 2, cy: (minY + maxY) / 2 };
+      };
+
+      let dist = 28;
+      const target = new THREE.Vector3(0, 0, 0);
+      const gx = (rect.left + rect.right) / 2;
+      const gy = (rect.top + rect.bottom) / 2;
+
+      for (let i = 0; i < 5; i++) {
+        const pos = target.clone().addScaledVector(dir, dist);
+        const m = measure(pos, target);
+        const scale = Math.min((rect.right - rect.left) / (m.maxX - m.minX), (rect.bottom - rect.top) / (m.maxY - m.minY));
+        dist = Math.max(12, Math.min(140, dist / scale));
+
+        const pos2 = target.clone().addScaledVector(dir, dist);
+        const m2 = measure(pos2, target);
+        const worldPerPx = 2 * dist * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / H;
+        const rightVec = new THREE.Vector3(1, 0, 0).applyQuaternion(tmpCam.quaternion);
+        const upVec = new THREE.Vector3(0, 1, 0).applyQuaternion(tmpCam.quaternion);
+        target.addScaledVector(rightVec, (m2.cx - gx) * worldPerPx);
+        target.addScaledVector(upVec, (gy - m2.cy) * worldPerPx);
+      }
+      const finalPos = target.clone().addScaledVector(dir, dist);
+      return { pos: finalPos, target: target.clone() };
+    }
+
+    const initView = computeDefaultView();
+    DEFAULT_CAM_POS = initView.pos;
+    DEFAULT_TARGET = initView.target;
+    camera.position.copy(DEFAULT_CAM_POS);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 0.95;
+    container.appendChild(renderer.domElement);
+
+    // 自定义柔光棚环境：柔和平滑的高光，避免碎光斑
+    function createSoftStudioEnv() {
+      const envScene = new THREE.Scene();
+      const domeGeo = new THREE.SphereGeometry(30, 32, 24);
+      const domeMat = new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        uniforms: {},
+        vertexShader: 'varying vec3 vPos; void main(){ vPos = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+        fragmentShader: `varying vec3 vPos;
+          void main(){
+            float h = normalize(vPos).y * 0.5 + 0.5;
+            vec3 low = vec3(0.42, 0.46, 0.44);
+            vec3 high = vec3(1.15, 1.18, 1.2);
+            gl_FragColor = vec4(mix(low, high, smoothstep(0.2, 0.85, h)), 1.0);
+          }`
+      });
+      envScene.add(new THREE.Mesh(domeGeo, domeMat));
+      // 两块柔和主光源板
+      const cardMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 3.15, 3.0) });
+      const card1 = new THREE.Mesh(new THREE.PlaneGeometry(14, 10), cardMat);
+      card1.position.set(8, 20, 10); card1.lookAt(0, 0, 0);
+      envScene.add(card1);
+      const card2 = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.8, 1.95, 2.1) }));
+      card2.position.set(-15, 14, -6); card2.lookAt(0, 0, 0);
+      envScene.add(card2);
+      return envScene;
+    }
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(createSoftStudioEnv(), 0.06).texture;
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.copy(DEFAULT_TARGET);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.minDistance = 8;
+    controls.maxDistance = 150;
+    controls.maxPolarAngle = Math.PI * 0.47;
+    controls.enablePan = true;
+    controls.screenSpacePanning = true;
+    controls.update();
+    renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    // 灯光
+    const hemiLight = new THREE.HemisphereLight(0xf3fff9, 0xd9cbb8, 0.6);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xfff6e6, 1.3);
+    dirLight.position.set(9, 22, 11);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.set(2048, 2048);
+    dirLight.shadow.camera.left = -13;
+    dirLight.shadow.camera.right = 13;
+    dirLight.shadow.camera.top = 13;
+    dirLight.shadow.camera.bottom = -13;
+    dirLight.shadow.camera.near = 2;
+    dirLight.shadow.camera.far = 50;
+    dirLight.shadow.bias = -0.0004;
+    dirLight.shadow.normalBias = 0.04;
+    dirLight.shadow.radius = 4;
+    scene.add(dirLight);
+
+    const fillLight = new THREE.DirectionalLight(0xd6f0ff, 0.3);
+    fillLight.position.set(-12, 10, -8);
+    scene.add(fillLight);
+
+    // 棋盘底部柔和投影接收面
+    const shadowPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(60, 60),
+      new THREE.ShadowMaterial({ opacity: 0.12 })
+    );
+    shadowPlane.rotation.x = -Math.PI / 2;
+    shadowPlane.position.y = -1.0;
+    shadowPlane.receiveShadow = true;
+    scene.add(shadowPlane);
+
+    // ==================== 棋盘模型 ====================
+    function createBoardTexture() {
+      const size = 2048;
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      const pxPerUnit = size / BOARD_SIZE;
+      const toPx = (u) => (u + BOARD_SIZE / 2) * pxPerUnit;
+
+      // 清新浅竹色底
+      ctx.fillStyle = '#f2d69e';
+      ctx.fillRect(0, 0, size, size);
+
+      // 细腻木纹
+      for (let i = 0; i < 900; i++) {
+        const y = Math.random() * size;
+        const alpha = Math.random() * 0.045;
+        ctx.strokeStyle = Math.random() > 0.5 ? `rgba(165,115,50,${alpha})` : `rgba(255,244,214,${alpha * 1.5})`;
+        ctx.lineWidth = 1 + Math.random() * 3;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        const wave = (Math.random() - 0.5) * 24;
+        ctx.bezierCurveTo(size * 0.33, y + wave, size * 0.66, y - wave, size, y + wave * 0.4);
+        ctx.stroke();
+      }
+
+      // 网格线
+      const lineColor = '#4d3f2a';
+      ctx.strokeStyle = lineColor;
+      for (let i = -HALF; i <= HALF; i++) {
+        const p = toPx(i * SPACING);
+        ctx.lineWidth = (i === -HALF || i === HALF) ? 6 : 3.6;
+        ctx.beginPath();
+        ctx.moveTo(toPx(-HALF), p);
+        ctx.lineTo(toPx(HALF), p);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(p, toPx(-HALF));
+        ctx.lineTo(p, toPx(HALF));
+        ctx.stroke();
+      }
+
+      // 标准 15 路五子棋星位：四角 + 天元
+      const mainStars = [[-3, -3], [3, -3], [0, 0], [-3, 3], [3, 3]];
+      ctx.fillStyle = lineColor;
+      for (const [sx, sz] of mainStars) {
+        ctx.beginPath();
+        ctx.arc(toPx(sx), toPx(sz), 10, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 坐标标注 A~P（跳过 I）与 1~15
+      const letters = 'ABCDEFGHJKLMNOP';
+      ctx.fillStyle = 'rgba(77, 63, 42, 0.85)';
+      ctx.font = '600 30px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (let i = 0; i < BOARD_N; i++) {
+        const pos = (i - HALF) * SPACING;
+        const edge = (HALF + 0.58) * SPACING;
+        ctx.fillText(letters[i], toPx(pos), toPx(-edge));
+        ctx.fillText(letters[i], toPx(pos), toPx(edge));
+        ctx.fillText(String(i + 1), toPx(-edge), toPx(pos));
+        ctx.fillText(String(i + 1), toPx(edge), toPx(pos));
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      return tex;
+    }
+
+    // 圆角矩形拉伸成带倒角的棋盘底座（顶面位于 y = 0）
+    const boardShape = new THREE.Shape();
+    const r = 0.7, halfSize = BOARD_SIZE / 2;
+    boardShape.moveTo(-halfSize + r, -halfSize);
+    boardShape.lineTo(halfSize - r, -halfSize);
+    boardShape.quadraticCurveTo(halfSize, -halfSize, halfSize, -halfSize + r);
+    boardShape.lineTo(halfSize, halfSize - r);
+    boardShape.quadraticCurveTo(halfSize, halfSize, halfSize - r, halfSize);
+    boardShape.lineTo(-halfSize + r, halfSize);
+    boardShape.quadraticCurveTo(-halfSize, halfSize, -halfSize, halfSize - r);
+    boardShape.lineTo(-halfSize, -halfSize + r);
+    boardShape.quadraticCurveTo(-halfSize, -halfSize, -halfSize + r, -halfSize);
+
+    const boardGeo = new THREE.ExtrudeGeometry(boardShape, {
+      depth: 0.86,
+      bevelEnabled: true,
+      bevelThickness: 0.08,
+      bevelSize: 0.08,
+      bevelSegments: 5,
+      curveSegments: 24
+    });
+    boardGeo.rotateX(-Math.PI / 2);
+    // 精确对齐：把最高点对齐到 y=0.08，顶面贴图放在其上方一点点，底面约在 y=-1.0
+    boardGeo.computeBoundingBox();
+    boardGeo.translate(0, 0.08 - boardGeo.boundingBox.max.y, 0);
+
+    const sideMat = new THREE.MeshStandardMaterial({ color: 0xd9b57c, roughness: 0.55, metalness: 0.02, envMapIntensity: 0.15 });
+    const boardMesh = new THREE.Mesh(boardGeo, sideMat);
+    boardMesh.castShadow = true;
+    boardMesh.receiveShadow = true;
+    scene.add(boardMesh);
+
+    // 棋盘顶面贴图平面（精确对应世界坐标 x/z；注意 PlaneGeometry 旋转后局部 +Y 对应世界 -Z，需与纹理坐标对齐）
+    const topPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(BOARD_SIZE, BOARD_SIZE),
+      new THREE.MeshStandardMaterial({ map: createBoardTexture(), roughness: 0.62, metalness: 0.0, envMapIntensity: 0.12 })
+    );
+    topPlane.rotation.x = -Math.PI / 2;
+    topPlane.position.y = 0.082;
+    topPlane.receiveShadow = true;
+    scene.add(topPlane);
+
+    // ==================== 棋子与特效模型 ====================
+    const stoneGeo = new THREE.SphereGeometry(STONE_R, 40, 28);
+    stoneGeo.scale(1, 0.52, 1);
+
+    const blackMat = new THREE.MeshPhysicalMaterial({
+      color: 0x161b19,
+      roughness: 0.2,
+      metalness: 0.05,
+      clearcoat: 0.9,
+      clearcoatRoughness: 0.16,
+      envMapIntensity: 0.6
+    });
+    const whiteMat = new THREE.MeshPhysicalMaterial({
+      color: 0xf7f4ec,
+      roughness: 0.24,
+      metalness: 0.0,
+      clearcoat: 0.7,
+      clearcoatRoughness: 0.22,
+      envMapIntensity: 0.35
+    });
+
+    const lastMoveMarker = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.095, 0.095, 0.025, 24),
+      new THREE.MeshStandardMaterial({ color: 0xff7a66, roughness: 0.4, emissive: 0xff6b57, emissiveIntensity: 0.25 })
+    );
+    lastMoveMarker.visible = false;
+    scene.add(lastMoveMarker);
+
+    // 悬停预览棋子 + 交叉点光圈
+    const ghostStone = new THREE.Mesh(
+      stoneGeo,
+      new THREE.MeshStandardMaterial({ color: 0x1c2220, transparent: true, opacity: 0.38, roughness: 0.3, depthWrite: false })
+    );
+    ghostStone.visible = false;
+    scene.add(ghostStone);
+
+    const hoverRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.49, 0.56, 40),
+      new THREE.MeshBasicMaterial({ color: 0x4ea588, transparent: true, opacity: 0.75, side: THREE.DoubleSide })
+    );
+    hoverRing.rotation.x = -Math.PI / 2;
+    hoverRing.visible = false;
+    scene.add(hoverRing);
+
+    // 胜利标记环与连线
+    const winGroup = new THREE.Group();
+    scene.add(winGroup);
+    const winRingGeo = new THREE.TorusGeometry(0.55, 0.035, 12, 48);
+    const winRingMat = new THREE.MeshBasicMaterial({ color: 0xff6f5b });
+
+    let winLineMesh = null;
+
+    // 落子动画列表
+    const animations = [];
+    function animateStoneDrop(mesh, onDone) {
+      const duration = 0.34;
+      animations.push({ mesh, t: 0, duration, onDone });
+      mesh.position.y = 4.2;
+    }
+
+    // ==================== 逻辑：胜负与 AI ====================
+    const DIRS = [[1, 0], [0, 1], [1, 1], [1, -1]];
+
+    function inBounds(r, c) {
+      return r >= 0 && r < BOARD_N && c >= 0 && c < BOARD_N;
+    }
+
+    function checkWin(r, c, player) {
+      for (const [dr, dc] of DIRS) {
+        const cells = [[r, c]];
+        for (let s = 1; s < 20; s++) {
+          const nr = r + dr * s, nc = c + dc * s;
+          if (inBounds(nr, nc) && board[nr][nc] === player) cells.push([nr, nc]);
+          else break;
+        }
+        for (let s = 1; s < 20; s++) {
+          const nr = r - dr * s, nc = c - dc * s;
+          if (inBounds(nr, nc) && board[nr][nc] === player) cells.unshift([nr, nc]);
+          else break;
+        }
+        if (cells.length >= 5) return cells;
+      }
+      return null;
+    }
+
+    /**
+     * 评估在 (r,c) 放置 player 棋子后单方向的棋型分数（简单版，机器不太聪明但会赢会堵）
+     */
+    function evalLine(r, c, dr, dc, player) {
+      let count = 1;
+      let openEnds = 0;
+
+      let nr = r + dr, nc = c + dc;
+      while (inBounds(nr, nc) && board[nr][nc] === player) {
+        count++; nr += dr; nc += dc;
+      }
+      if (inBounds(nr, nc) && board[nr][nc] === EMPTY) openEnds++;
+
+      nr = r - dr; nc = c - dc;
+      while (inBounds(nr, nc) && board[nr][nc] === player) {
+        count++; nr -= dr; nc -= dc;
+      }
+      if (inBounds(nr, nc) && board[nr][nc] === EMPTY) openEnds++;
+
+      if (count >= 5) return 100000;
+      if (count === 4) return openEnds === 2 ? 12000 : (openEnds === 1 ? 2500 : 0);
+      if (count === 3) return openEnds === 2 ? 1800 : (openEnds === 1 ? 260 : 0);
+      if (count === 2) return openEnds === 2 ? 180 : (openEnds === 1 ? 35 : 0);
+      return openEnds === 2 ? 20 : 3;
+    }
+
+    function scoreMove(r, c, player) {
+      let total = 0;
+      for (const [dr, dc] of DIRS) total += evalLine(r, c, dr, dc, player);
+      return total;
+    }
+
+    /**
+     * 计算 AI 落子：优先必胜、其次堵对方必胜，其余局面带点随机性（不太聪明但有来有回）
+     */
+    function computeAIMove() {
+      const ai = -humanSide;
+      const opp = humanSide;
+      const candidates = [];
+      let hasAny = moveHistory.length > 0;
+
+      // 只考虑已有棋子周围 2 格内的点，提速也更像人
+      const candidateSet = new Set();
+      if (!hasAny) {
+        return { r: HALF, c: HALF };
+      }
+      for (let r = 0; r < BOARD_N; r++) {
+        for (let c = 0; c < BOARD_N; c++) {
+          if (board[r][c] !== EMPTY) continue;
+          let near = false;
+          for (let dr = -2; dr <= 2 && !near; dr++) {
+            for (let dc = -2; dc <= 2; dc++) {
+              if (dr === 0 && dc === 0) continue;
+              const nr = r + dr, nc = c + dc;
+              if (inBounds(nr, nc) && board[nr][nc] !== EMPTY) { near = true; break; }
+            }
+          }
+          if (near) candidateSet.add(`${r},${c}`);
+        }
+      }
+
+      for (const key of candidateSet) {
+        const [r, c] = key.split(',').map(Number);
+        // 临时落子测试五连（准确判断冲四/连五）
+        board[r][c] = ai;
+        const aiWin = !!checkWin(r, c, ai);
+        board[r][c] = opp;
+        const oppWin = !!checkWin(r, c, opp);
+        board[r][c] = EMPTY;
+
+        if (aiWin) return { r, c, immediateWin: true };
+        candidates.push({ r, c, blockWin: oppWin });
+      }
+
+      const blocks = candidates.filter(x => x.blockWin);
+      if (blocks.length > 0 && Math.random() < 0.92) {
+        const pick = blocks[Math.floor(Math.random() * blocks.length)];
+        return { r: pick.r, c: pick.c };
+      }
+
+      for (const item of candidates) {
+        const atk = scoreMove(item.r, item.c, ai);
+        const def = scoreMove(item.r, item.c, opp);
+        // 进攻略重于防守，并加入 ±30% 随机浮动与中心微偏好
+        const centerBias = (HALF * 2 - (Math.abs(item.r - HALF) + Math.abs(item.c - HALF))) * 2.5;
+        const noise = 0.7 + Math.random() * 0.6;
+        item.score = (atk * 1.05 + def * 0.88 + centerBias) * noise;
+      }
+
+      candidates.sort((a, b) => b.score - a.score);
+      // 在前 3 名里随机挑，避免每局走法死板
+      const topN = Math.min(3, candidates.length);
+      const chosen = candidates[Math.floor(Math.random() * topN)];
+      return { r: chosen.r, c: chosen.c };
+    }
+
+    // ==================== 落子 / 悔棋 / 重开 ====================
+    const stonesGroup = new THREE.Group();
+    scene.add(stonesGroup);
+
+    function cellToWorld(r, c) {
+      return { x: (c - HALF) * SPACING, z: (r - HALF) * SPACING };
+    }
+
+    function canHumanPlay() {
+      if (gameOver || aiThinking) return false;
+      if (mode === 'pve' && currentPlayer !== humanSide) return false;
+      return true;
+    }
+
+    function placeStone(r, c, player) {
+      if (!inBounds(r, c) || board[r][c] !== EMPTY || gameOver) return false;
+
+      board[r][c] = player;
+      const mesh = new THREE.Mesh(stoneGeo, player === BLACK ? blackMat : whiteMat);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      const { x, z } = cellToWorld(r, c);
+      mesh.position.set(x, STONE_H, z);
+      stonesGroup.add(mesh);
+
+      moveHistory.push({ r, c, player, mesh });
+      animateStoneDrop(mesh);
+      playStoneSound();
+
+      lastMoveMarker.position.set(x, STONE_H * 2 + 0.008, z);
+      lastMoveMarker.visible = true;
+
+      const winCells = checkWin(r, c, player);
+      if (winCells) {
+        handleWin(player, winCells);
+      } else if (moveHistory.length === BOARD_N * BOARD_N) {
+        gameOver = true;
+        showResultUI('平局', '棋盘已满，势均力敌！', player, false);
+      } else {
+        currentPlayer = -player;
+        updateStatusUI();
+        if (mode === 'pve' && currentPlayer !== humanSide) scheduleAI();
+      }
+
+      updateUIControls();
+      hideGhost();
+      return true;
+    }
+
+    function handleWin(player, cells) {
+      gameOver = true;
+      winningCells = cells;
+      updateStatusUI(player);
+      playWinSound();
+      showResultUI(player === BLACK ? '黑方胜利！' : '白方胜利！',
+        mode === 'pve'
+          ? (player === humanSide ? '恭喜！你战胜了机器 🎉' : '机器小胜一局，再试试吧～')
+          : '五子连珠，精彩绝伦！',
+        player, true);
+      spawnConfetti();
+      highlightWin(cells);
+    }
+
+    function highlightWin(cells) {
+      clearWinHighlight();
+      for (const [r, c] of cells) {
+        const { x, z } = cellToWorld(r, c);
+        const ring = new THREE.Mesh(winRingGeo, winRingMat);
+        ring.rotation.x = Math.PI / 2;
+        ring.position.set(x, 0.095, z);
+        winGroup.add(ring);
+      }
+      const first = cellToWorld(cells[0][0], cells[0][1]);
+      const last = cellToWorld(cells[cells.length - 1][0], cells[cells.length - 1][1]);
+      const p1 = new THREE.Vector3(first.x, STONE_H + 0.02, first.z);
+      const p2 = new THREE.Vector3(last.x, STONE_H + 0.02, last.z);
+      const dist = p1.distanceTo(p2);
+      const lineGeo = new THREE.CylinderGeometry(0.045, 0.045, dist, 16);
+      winLineMesh = new THREE.Mesh(lineGeo, new THREE.MeshBasicMaterial({ color: 0xff5e4d, transparent: true, opacity: 0.85 }));
+      winLineMesh.position.copy(p1).add(p2).multiplyScalar(0.5);
+      winLineMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), p2.clone().sub(p1).normalize());
+      winGroup.add(winLineMesh);
+    }
+
+    function clearWinHighlight() {
+      while (winGroup.children.length) {
+        const child = winGroup.children.pop();
+        if (child.geometry && child.geometry !== winRingGeo) child.geometry.dispose();
+      }
+      winLineMesh = null;
+    }
+
+    function removeLastStone() {
+      const last = moveHistory.pop();
+      if (!last) return;
+      board[last.r][last.c] = EMPTY;
+      stonesGroup.remove(last.mesh);
+    }
+
+    function undoMove() {
+      if (moveHistory.length === 0) return;
+      // 若机器正在思考，先取消它的落子定时器
+      if (aiTimer) { clearTimeout(aiTimer); aiTimer = null; }
+      const wasThinking = aiThinking;
+      aiThinking = false;
+      gameOver = false;
+      hideWinBanner();
+
+      if (mode === 'pve') {
+        if (wasThinking) {
+          // 玩家刚落子、机器还没下 -> 撤回玩家这一手
+          if (moveHistory.length) removeLastStone();
+        } else {
+          // 机器已下完 -> 撤回机器与玩家各一手，回到玩家回合
+          if (moveHistory.length && moveHistory[moveHistory.length - 1].player !== humanSide) removeLastStone();
+          if (moveHistory.length && moveHistory[moveHistory.length - 1].player === humanSide) removeLastStone();
+        }
+      } else {
+        removeLastStone();
+      }
+
+      clearWinHighlight();
+      winningCells = [];
+      currentPlayer = moveHistory.length ? -moveHistory[moveHistory.length - 1].player : BLACK;
+
+      if (moveHistory.length) {
+        const last = moveHistory[moveHistory.length - 1];
+        const { x, z } = cellToWorld(last.r, last.c);
+        lastMoveMarker.position.set(x, STONE_H * 2 + 0.008, z);
+        lastMoveMarker.visible = true;
+      } else {
+        lastMoveMarker.visible = false;
+      }
+
+      updateStatusUI();
+      updateUIControls();
+      // 极端情况：悔棋后轮到机器（例如玩家执白且棋盘为空）
+      if (mode === 'pve' && currentPlayer !== humanSide) scheduleAI();
+    }
+
+    function resetGame() {
+      if (aiTimer) { clearTimeout(aiTimer); aiTimer = null; }
+      aiThinking = false;
+      gameOver = false;
+      currentPlayer = BLACK;
+      winningCells = [];
+      board = createEmptyBoard();
+      moveHistory = [];
+      while (stonesGroup.children.length) stonesGroup.remove(stonesGroup.children[0]);
+      animations.length = 0;
+      lastMoveMarker.visible = false;
+      clearWinHighlight();
+      hideWinBanner();
+      hideGhost();
+      updateStatusUI();
+      updateUIControls();
+
+      if (mode === 'pve' && humanSide === WHITE) scheduleAI();
+    }
+
+    function scheduleAI() {
+      aiThinking = true;
+      updateStatusUI();
+      updateUIControls();
+      hideGhost();
+      aiTimer = setTimeout(() => {
+        aiTimer = null;
+        if (gameOver) { aiThinking = false; updateStatusUI(); updateUIControls(); return; }
+        const mv = computeAIMove();
+        aiThinking = false;
+        placeStone(mv.r, mv.c, -humanSide);
+      }, 420 + Math.random() * 260);
+    }
+
+    // ==================== UI 更新与交互 ====================
+    const statusStoneEl = document.getElementById('status-stone');
+    const statusTitleEl = document.getElementById('status-title');
+    const statusDescEl = document.getElementById('status-desc');
+    const moveCountEl = document.getElementById('move-count');
+    const btnUndo = document.getElementById('btn-undo');
+    const winBanner = document.getElementById('win-banner');
+    const winTitle = document.getElementById('win-title');
+    const winSub = document.getElementById('win-sub');
+    const winStones = document.getElementById('win-stones');
+
+    function updateStatusUI(winPlayer = null) {
+      const stoneClass = (winPlayer || currentPlayer) === BLACK ? 'black' : 'white';
+      statusStoneEl.className = 'status-stone ' + stoneClass + (gameOver && winPlayer ? ' win' : '');
+      statusTitleEl.classList.toggle('thinking-dots', aiThinking);
+
+      if (gameOver && winPlayer) {
+        statusTitleEl.textContent = winPlayer === BLACK ? '黑方获胜' : '白方获胜';
+        statusDescEl.textContent = `共 ${moveHistory.length} 手分胜负`;
+      } else if (aiThinking) {
+        statusTitleEl.textContent = '机器思考中';
+        statusDescEl.textContent = '正在盘算下一步棋…';
+      } else if (mode === 'pve') {
+        const humanTurn = currentPlayer === humanSide;
+        statusTitleEl.textContent = humanTurn ? '轮到你了' : '机器回合';
+        statusDescEl.textContent = humanTurn
+          ? (humanSide === BLACK ? '你执黑棋，点击棋盘落子' : '你执白棋，点击棋盘落子')
+          : '稍等片刻';
+      } else {
+        statusTitleEl.textContent = currentPlayer === BLACK ? '黑方回合' : '白方回合';
+        statusDescEl.textContent = currentPlayer === BLACK ? '请黑方点击棋盘落子' : '请白方点击棋盘落子';
+      }
+      moveCountEl.textContent = String(moveHistory.length);
+    }
+
+    function updateUIControls() {
+      btnUndo.disabled = moveHistory.length === 0 || (gameOver && moveHistory.length === 0);
+    }
+
+    function showResultUI(title, sub, winner, isWin) {
+      winTitle.textContent = title;
+      winSub.textContent = sub;
+      winStones.innerHTML = '';
+      const colors = isWin ? [winner, winner, winner, winner, winner] : [BLACK, WHITE, BLACK, WHITE, BLACK];
+      colors.forEach(p => {
+        const s = document.createElement('span');
+        s.className = p === BLACK ? 'b' : 'w';
+        winStones.appendChild(s);
+      });
+      setTimeout(() => { if (gameOver) winBanner.classList.add('show'); }, 1200);
+    }
+
+    function hideWinBanner() {
+      winBanner.classList.remove('show');
+    }
+
+    function spawnConfetti() {
+      const palette = ['#6fbfa0', '#ff8b7b', '#ffd166', '#7ec8e3', '#b8a9e8', '#ffffff'];
+      for (let i = 0; i < 60; i++) {
+        const el = document.createElement('div');
+        el.className = 'confetti';
+        el.style.left = `${Math.random() * 100}vw`;
+        el.style.background = palette[Math.floor(Math.random() * palette.length)];
+        el.style.setProperty('--dx', `${(Math.random() - 0.5) * 240}px`);
+        el.style.animationDuration = `${1.8 + Math.random() * 1.8}s`;
+        el.style.animationDelay = `${Math.random() * 0.5}s`;
+        document.body.appendChild(el);
+        setTimeout(() => el.remove(), 4500);
+      }
+    }
+
+    // 模式切换
+    document.querySelectorAll('#mode-seg button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#mode-seg button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        mode = btn.dataset.mode;
+        document.getElementById('side-select-wrap').classList.toggle('hidden', mode !== 'pve');
+        resetGame();
+        // 面板高度变化后重新把棋盘框进空白区，避免被面板遮挡
+        animateToDefaultView();
+      });
+    });
+
+    document.querySelectorAll('#side-seg button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#side-seg button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        humanSide = Number(btn.dataset.side);
+        resetGame();
+      });
+    });
+
+    document.getElementById('btn-restart').addEventListener('click', resetGame);
+    document.getElementById('btn-play-again').addEventListener('click', resetGame);
+    btnUndo.addEventListener('click', undoMove);
+    document.getElementById('btn-sound').addEventListener('click', (e) => {
+      soundEnabled = !soundEnabled;
+      e.currentTarget.textContent = soundEnabled ? '音效：开' : '音效：关';
+    });
+
+    // 视角平滑复位
+    let viewResetAnim = null;
+    function animateToDefaultView(duration = 0.5) {
+      const view = computeDefaultView();
+      DEFAULT_CAM_POS = view.pos;
+      DEFAULT_TARGET = view.target;
+      viewResetAnim = {
+        startMs: performance.now(),
+        durationMs: duration * 1000,
+        fromPos: camera.position.clone(),
+        fromTarget: controls.target.clone()
+      };
+    }
+    document.getElementById('btn-reset-view').addEventListener('click', () => animateToDefaultView());
+
+    // 用户一旦手动拖拽/缩放，取消正在进行的自动取景动画
+    controls.addEventListener('start', () => { viewResetAnim = null; });
+
+    // 收起 / 展开控制面板
+    const controlPanelEl = document.getElementById('control-panel');
+    const btnTogglePanel = document.getElementById('btn-toggle-panel');
+    btnTogglePanel.addEventListener('click', () => {
+      const hidden = controlPanelEl.style.display === 'none';
+      controlPanelEl.style.display = hidden ? '' : 'none';
+      btnTogglePanel.textContent = hidden ? '收起面板' : '展开面板';
+      animateToDefaultView();
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        undoMove();
+      }
+    });
+
+    // 指针拾取：区分点击与拖拽旋转
+    const raycaster = new THREE.Raycaster();
+    const pointerNdc = new THREE.Vector2();
+    const boardPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    const hitPoint = new THREE.Vector3();
+    let downX = 0, downY = 0, pointerDown = false;
+    let hoverCell = null;
+
+    function pickCell(clientX, clientY) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointerNdc, camera);
+      if (!raycaster.ray.intersectPlane(boardPlane, hitPoint)) return null;
+      const c = Math.round(hitPoint.x / SPACING) + HALF;
+      const r = Math.round(hitPoint.z / SPACING) + HALF;
+      // 允许鼠标稍超出最外圈一点也能点中边角
+      if (!inBounds(r, c) || Math.abs(hitPoint.x) > HALF + 0.45 || Math.abs(hitPoint.z) > HALF + 0.45) return null;
+      return { r, c };
+    }
+
+    function updateHover(clientX, clientY) {
+      if (!canHumanPlay()) { hideGhost(); return; }
+      const cell = pickCell(clientX, clientY);
+      if (!cell || board[cell.r][cell.c] !== EMPTY) { hideGhost(); return; }
+      hoverCell = cell;
+      const { x, z } = cellToWorld(cell.r, cell.c);
+      ghostStone.material.color.setHex(currentPlayer === BLACK ? 0x1c2220 : 0x8f8a7d);
+      ghostStone.material.opacity = currentPlayer === BLACK ? 0.36 : 0.55;
+      ghostStone.position.set(x, STONE_H, z);
+      ghostStone.visible = true;
+      hoverRing.position.set(x, 0.095, z);
+      hoverRing.visible = true;
+      renderer.domElement.style.cursor = 'pointer';
+    }
+
+    function hideGhost() {
+      ghostStone.visible = false;
+      hoverRing.visible = false;
+      if (renderer && renderer.domElement) renderer.domElement.style.cursor = 'grab';
+    }
+
+    let downButton = 0;
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      pointerDown = true;
+      downButton = e.button;
+      downX = e.clientX;
+      downY = e.clientY;
+      ensureAudio();
+    });
+
+    renderer.domElement.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'touch') return;
+      updateHover(e.clientX, e.clientY);
+    });
+
+    renderer.domElement.addEventListener('pointerleave', hideGhost);
+
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      const moved = Math.hypot(e.clientX - downX, e.clientY - downY);
+      const btn = downButton;
+      pointerDown = false;
+      if (btn !== 0 || e.button !== 0 || moved > 6 || !canHumanPlay()) return;
+      const cell = pickCell(e.clientX, e.clientY);
+      if (cell && board[cell.r][cell.c] === EMPTY) {
+        placeStone(cell.r, cell.c, currentPlayer);
+      }
+    });
+
+    let resizeTimer = null;
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => animateToDefaultView(0.35), 120);
+    });
+
+    // ==================== 动画循环 ====================
+    const clock = new THREE.Clock();
+    let elapsed = 0;
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      elapsed += dt;
+
+      // 落子弹性动画：加速下落 + 触板轻弹一下
+      for (let i = animations.length - 1; i >= 0; i--) {
+        const a = animations[i];
+        a.t += dt / a.duration;
+        const t = Math.min(a.t, 1);
+        let offsetY;
+        if (t < 0.7) {
+          const k = t / 0.7;
+          offsetY = 4.2 * (1 - k * k);
+        } else {
+          const k = (t - 0.7) / 0.3;
+          offsetY = 0.16 * Math.sin(k * Math.PI);
+        }
+        a.mesh.position.y = STONE_H + offsetY;
+        if (t >= 1) {
+          a.mesh.position.y = STONE_H;
+          animations.splice(i, 1);
+          if (a.onDone) a.onDone();
+        }
+      }
+
+      // 胜利标记呼吸效果
+      if (winRingMat) {
+        const s = 0.65 + 0.35 * Math.sin(elapsed * 4);
+        winRingMat.color.setRGB(1, 0.3 + 0.25 * s, 0.25 + 0.2 * s);
+      }
+
+      // 视角复位动画
+      if (viewResetAnim) {
+        const k = Math.min((performance.now() - viewResetAnim.startMs) / viewResetAnim.durationMs, 1);
+        const ease = 1 - Math.pow(1 - k, 3);
+        camera.position.lerpVectors(viewResetAnim.fromPos, DEFAULT_CAM_POS, ease);
+        controls.target.lerpVectors(viewResetAnim.fromTarget, DEFAULT_TARGET, ease);
+        if (k >= 1) viewResetAnim = null;
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    updateStatusUI();
+    updateUIControls();
+    animate();
+
+    // 暴露少量调试接口（方便控制台查看，不影响游戏）
+    window.__gomoku = {
+      get board() { return board; },
+      get history() { return moveHistory; },
+      placeStone,
+      resetGame,
+      project(r, c) {
+        const { x, z } = cellToWorld(r, c);
+        const v = new THREE.Vector3(x, 0, z).project(camera);
+        const rect = renderer.domElement.getBoundingClientRect();
+        return { x: rect.left + (v.x + 1) / 2 * rect.width, y: rect.top + (1 - v.y) / 2 * rect.height };
+      }
+    };
+  </script>
+</body>
+</html>
