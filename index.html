@@ -1,18 +1,51 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta http-equiv="refresh" content="0; url=./workbuddy/gomoku/" />
-  <title>WorkBuddy Games - Gomoku</title>
+  <title>WorkBuddy Games</title>
   <style>
-    body { margin: 0; height: 100vh; display: flex; align-items: center; justify-content: center;
-           font-family: system-ui, sans-serif; background: linear-gradient(135deg, #e9f7f0, #e4f1fb, #fff6e8); color: #2d4a43; }
-    a { color: #4ea588; font-weight: 600; text-decoration: none; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+      background: linear-gradient(135deg, #e9f7f0 0%, #e4f1fb 55%, #fff6e8 100%);
+      color: #2d4a43; padding: 24px;
+    }
+    .wrap { width: 100%; max-width: 760px; }
+    h1 { font-size: 30px; margin: 0 0 8px; letter-spacing: 2px; }
+    .sub { color: #6d8a82; margin: 0 0 28px; font-size: 14px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
+    .card {
+      display: block; background: rgba(255,255,255,0.82); border: 1px solid rgba(255,255,255,0.95);
+      border-radius: 22px; padding: 26px 24px; text-decoration: none; color: inherit;
+      box-shadow: 0 10px 30px rgba(74,122,108,0.10); transition: transform .18s ease, box-shadow .18s ease;
+    }
+    .card:hover { transform: translateY(-4px); box-shadow: 0 16px 36px rgba(74,122,108,0.16); }
+    .emoji { font-size: 40px; }
+    .name { font-size: 20px; font-weight: 700; margin: 14px 0 6px; }
+    .desc { font-size: 13px; color: #6d8a82; line-height: 1.6; }
+    .play { display: inline-block; margin-top: 18px; font-size: 13px; font-weight: 700; color: #4ea588; }
   </style>
 </head>
 <body>
-  <p>Opening Gomoku... <a href="./workbuddy/gomoku/">Click here if not redirected</a></p>
-  <script>location.replace('./workbuddy/gomoku/');</script>
+  <div class="wrap">
+    <h1>WorkBuddy Games</h1>
+    <p class="sub">Built with WorkBuddy AI · 点击卡片直接开玩</p>
+    <div class="grid">
+      <a class="card" href="./workbuddy/gomoku/">
+        <div class="emoji">⚫⚪</div>
+        <div class="name">五子棋 · 3D 清新对弈</div>
+        <div class="desc">支持人人对弈与人机对弈，Three.js 立体棋盘，可旋转缩放视角。</div>
+        <span class="play">开始游戏 →</span>
+      </a>
+      <a class="card" href="./workbuddy/zaizai-world/">
+        <div class="emoji">🛝💦</div>
+        <div class="name">仔仔世界 · 水上滑梯乐园</div>
+        <div class="desc">缤纷水上滑梯乐园，3D 场景互动游玩。</div>
+        <span class="play">开始游戏 →</span>
+      </a>
+    </div>
+  </div>
 </body>
 </html>

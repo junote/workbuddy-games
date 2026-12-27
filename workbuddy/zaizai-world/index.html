@@ -1,0 +1,1961 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>仔仔世界 · 水上滑梯乐园</title>
+<style>
+  :root {
+    --ink: #26415b;
+    --ink-soft: #64809b;
+    --card: rgba(255, 255, 255, 0.82);
+    --border: rgba(255, 255, 255, 0.95);
+    --pink: #ff6f9c;
+    --blue: #38b6ff;
+    --teal: #2ed3b7;
+    --gold: #ffb800;
+    --shadow: 0 12px 32px rgba(42, 105, 160, 0.16), 0 3px 8px rgba(42, 105, 160, 0.08);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; width: 100%; height: 100%; overflow: hidden;
+    font-family: "PingFang SC", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
+    color: var(--ink);
+    background: linear-gradient(180deg, #8fdcff 0%, #c8f1ff 55%, #e8fbff 100%);
+    user-select: none; -webkit-user-select: none;
+  }
+  #canvas-wrap { position: fixed; inset: 0; touch-action: none; }
+  #canvas-wrap canvas { display: block; width: 100%; height: 100%; }
+
+  .glass {
+    background: var(--card);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 2px solid var(--border);
+    border-radius: 22px;
+    box-shadow: var(--shadow);
+  }
+
+  /* 左上信息面板 */
+  #brand-panel {
+    position: fixed; top: 16px; left: 16px; width: 268px;
+    padding: 14px 16px 12px; z-index: 10;
+  }
+  .brand-row { display: flex; align-items: center; gap: 10px; }
+  .brand-badge {
+    width: 42px; height: 42px; border-radius: 14px; flex-shrink: 0;
+    background: linear-gradient(135deg, #ff8fb3, #ffcf5c);
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 5px 12px rgba(255, 111, 156, 0.32);
+  }
+  .brand-badge svg { width: 28px; height: 28px; }
+  .brand-title { font-size: 18px; font-weight: 800; letter-spacing: 1px; margin: 0; }
+  .brand-sub { font-size: 11px; color: var(--ink-soft); margin-top: 2px; }
+
+  .stat-row { display: flex; gap: 8px; margin-top: 12px; }
+  .stat-chip {
+    flex: 1; display: flex; align-items: center; justify-content: center; gap: 5px;
+    background: rgba(255,255,255,0.85); border-radius: 13px; padding: 7px 6px;
+    font-weight: 800; font-size: 15px; border: 1px solid rgba(90,160,210,0.12);
+  }
+  .stat-chip svg { width: 20px; height: 20px; }
+  .stat-chip small { font-size: 10px; font-weight: 600; color: var(--ink-soft); margin-left: 2px; }
+
+  .missions { margin-top: 10px; border-top: 1px dashed rgba(80,140,180,0.2); padding-top: 8px; }
+  .missions-title { font-size: 11px; font-weight: 700; color: var(--ink-soft); margin-bottom: 5px; display:flex; justify-content: space-between; }
+  .mission { font-size: 11.5px; padding: 3px 0; display: flex; justify-content: space-between; color: var(--ink); }
+  .mission.done { color: #1ca88e; font-weight: 700; }
+  .mission .m-right { color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+  .mission.done .m-right { color: #1ca88e; }
+
+  .hint-toggle {
+    margin-top: 8px; width: 100%; border: none; border-radius: 10px;
+    background: rgba(56,182,255,0.1); color: #2586c9; font-size: 11px;
+    padding: 5px; cursor: pointer; font-weight: 700;
+  }
+  #hint-text { font-size: 11px; line-height: 1.65; color: var(--ink-soft); margin-top: 6px; }
+  #hint-text b { color: var(--ink); }
+
+  /* 右上按钮组 */
+  #top-actions {
+    position: fixed; top: 16px; right: 16px; z-index: 20;
+    display: flex; gap: 8px; align-items: center;
+  }
+  .icon-btn {
+    height: 44px; min-width: 44px; padding: 0 14px; border-radius: 15px;
+    border: 2px solid var(--border); background: var(--card); backdrop-filter: blur(12px);
+    box-shadow: var(--shadow); cursor: pointer; font-size: 13px; font-weight: 800; color: var(--ink);
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    transition: transform .15s, background .15s;
+  }
+  .icon-btn:hover { transform: translateY(-2px); background: #fff; }
+  .icon-btn svg { width: 20px; height: 20px; }
+  .icon-btn.primary {
+    background: linear-gradient(135deg, #ff6f9c, #ff9d5c); color: #fff; border-color: rgba(255,255,255,0.9);
+  }
+  .icon-btn.primary.active { background: linear-gradient(135deg, #e95080, #e67f3b); }
+
+  /* 换装面板 */
+  #dress-panel {
+    position: fixed; top: 72px; right: 16px; width: 304px; max-height: calc(100vh - 92px);
+    display: flex; flex-direction: column; z-index: 19; overflow: hidden;
+    transform: translateX(340px); opacity: 0; pointer-events: none;
+    transition: transform .28s cubic-bezier(.2,.8,.2,1), opacity .22s;
+  }
+  #dress-panel.open { transform: translateX(0); opacity: 1; pointer-events: auto; }
+  .dress-head { padding: 14px 16px 10px; display: flex; justify-content: space-between; align-items: center; }
+  .dress-head h3 { margin: 0; font-size: 16px; font-weight: 800; }
+  .dress-close { border: none; background: rgba(100,128,155,0.12); width: 28px; height: 28px; border-radius: 50%; font-size: 16px; color: var(--ink-soft); cursor: pointer; }
+  .tabs { display: flex; gap: 6px; padding: 0 12px 10px; }
+  .tab-btn {
+    flex: 1; border: none; padding: 8px 0; border-radius: 11px; font-size: 12.5px; font-weight: 700;
+    background: rgba(56,182,255,0.09); color: var(--ink-soft); cursor: pointer;
+  }
+  .tab-btn.active { background: linear-gradient(135deg, #38b6ff, #2ed3b7); color: #fff; box-shadow: 0 4px 10px rgba(56,182,255,0.25); }
+  #dress-body { padding: 4px 16px 16px; overflow-y: auto; }
+  .opt-section-title { font-size: 12px; font-weight: 700; color: var(--ink-soft); margin: 10px 0 8px; }
+  .swatch-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .swatch {
+    width: 34px; height: 34px; border-radius: 50%; border: 3px solid #fff; cursor: pointer;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.15); transition: transform .15s;
+  }
+  .swatch:hover { transform: scale(1.12); }
+  .swatch.selected { outline: 3px solid var(--pink); transform: scale(1.1); }
+  .pill-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+  .pill {
+    border: 2px solid rgba(56,182,255,0.16); background: rgba(255,255,255,0.85);
+    border-radius: 12px; padding: 8px 6px; font-size: 12px; font-weight: 700; color: var(--ink);
+    cursor: pointer; text-align: center; transition: all .15s;
+  }
+  .pill:hover { border-color: #38b6ff; }
+  .pill.selected { background: #e3f6ff; border-color: #38b6ff; color: #1484d4; }
+  .dress-footer {
+    padding: 10px 14px 14px; border-top: 1px solid rgba(90,160,210,0.12); display: flex; gap: 8px;
+  }
+  .small-btn {
+    flex: 1; border: none; border-radius: 12px; padding: 9px 0; font-size: 12.5px; font-weight: 800; cursor: pointer;
+  }
+  .small-btn.random { background: linear-gradient(135deg, #b388ff, #6fb7ff); color: #fff; }
+  .small-btn.dance { background: #fff2c9; color: #b07800; }
+
+  /* 底部提示与滑行速度条 */
+  #toast-wrap {
+    position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%);
+    display: flex; flex-direction: column; align-items: center; gap: 8px; z-index: 25; pointer-events: none;
+  }
+  .toast {
+    background: rgba(255,255,255,0.92); border: 2px solid #fff; border-radius: 999px;
+    padding: 9px 20px; font-size: 13.5px; font-weight: 800; color: var(--ink);
+    box-shadow: var(--shadow); animation: toastIn .3s ease-out; white-space: nowrap;
+  }
+  @keyframes toastIn { from { opacity: 0; transform: translateY(14px) scale(.92); } to { opacity: 1; transform: none; } }
+
+  #slide-hud {
+    position: fixed; bottom: 84px; left: 50%; transform: translateX(-50%) translateY(20px);
+    padding: 10px 20px; border-radius: 18px; z-index: 15; text-align: center; opacity: 0; pointer-events: none;
+    transition: all .2s;
+  }
+  #slide-hud.show { opacity: 1; transform: translateX(-50%); }
+  #slide-name { font-size: 13px; font-weight: 800; color: var(--pink); }
+  .speed-bar { width: 180px; height: 8px; border-radius: 99px; background: rgba(56,182,255,0.15); margin: 6px auto 4px; overflow: hidden; }
+  #speed-fill { height: 100%; width: 20%; border-radius: 99px; background: linear-gradient(90deg, #2ed3b7, #38b6ff, #ff6f9c); }
+  #slide-sub { font-size: 11px; color: var(--ink-soft); }
+
+  /* 3D 对话气泡层 */
+  #bubble-layer { position: fixed; inset: 0; pointer-events: none; z-index: 5; overflow: hidden; }
+  .bubble {
+    position: absolute; left: 0; top: 0; display: none;
+    background: rgba(255,255,255,0.95); border: 2px solid rgba(255,130,175,0.65);
+    border-radius: 15px; padding: 6px 11px; font-size: 12px; font-weight: 700; color: #3a4d63;
+    white-space: nowrap; box-shadow: 0 6px 16px rgba(50,100,150,0.16);
+    transform: translate(-50%, -100%);
+    animation: bubblePop .25s ease-out;
+  }
+  .bubble::after {
+    content: ""; position: absolute; bottom: -8px; left: 50%; margin-left: -7px;
+    border-left: 7px solid transparent; border-right: 7px solid transparent;
+    border-top: 8px solid rgba(255,130,175,0.65);
+  }
+  .bubble .b-name { color: #ff6f9c; margin-right: 5px; font-size: 11px; }
+  @keyframes bubblePop { from { opacity: 0; margin-top: 6px; } to { opacity: 1; margin-top: 0; } }
+
+  /* 移动端虚拟摇杆 */
+  #joystick {
+    position: fixed; left: 24px; bottom: 24px; width: 118px; height: 118px; border-radius: 50%;
+    background: rgba(255,255,255,0.38); border: 3px solid rgba(255,255,255,0.8);
+    z-index: 18; touch-action: none; display: none;
+  }
+  #joy-knob {
+    position: absolute; left: 34px; top: 34px; width: 50px; height: 50px; border-radius: 50%;
+    background: rgba(255,255,255,0.92); box-shadow: 0 4px 12px rgba(40,100,150,0.25);
+  }
+  #jump-btn {
+    position: fixed; right: 26px; bottom: 34px; width: 82px; height: 82px; border-radius: 50%;
+    background: linear-gradient(135deg, #38b6ff, #2ed3b7); color: #fff; font-weight: 800; font-size: 16px;
+    border: 3px solid rgba(255,255,255,0.9); box-shadow: var(--shadow); z-index: 18; display: none;
+    touch-action: none;
+  }
+  body.touch-mode #joystick, body.touch-mode #jump-btn { display: block; }
+
+  #loading {
+    position: fixed; inset: 0; z-index: 99; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; background: linear-gradient(180deg, #8fdcff, #ffeef5);
+    transition: opacity .4s;
+  }
+  #loading h2 { margin: 0 0 10px; color: #26415b; font-size: 24px; }
+  #loading p { margin: 0; color: #54728e; font-size: 13px; text-align: center; line-height: 1.8; padding: 0 24px; }
+  .loader-ring {
+    width: 54px; height: 54px; border-radius: 50%; border: 6px solid rgba(255,255,255,0.7);
+    border-top-color: #ff6f9c; animation: spin 0.9s linear infinite; margin-bottom: 20px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  @media (max-width: 720px) {
+    #brand-panel { width: 216px; top: 10px; left: 10px; padding: 10px 12px; }
+    .missions, #hint-text, .hint-toggle { display: none; }
+    .brand-title { font-size: 15px; }
+    #top-actions { top: 10px; right: 10px; gap: 5px; }
+    .icon-btn { height: 38px; min-width: 38px; padding: 0 9px; font-size: 12px; }
+    #dress-panel { top: auto; bottom: 0; right: 0; left: 0; width: 100%; max-height: 52vh; border-radius: 24px 24px 0 0; transform: translateY(110%); }
+    #dress-panel.open { transform: translateY(0); }
+    #toast-wrap { bottom: 150px; }
+  }
+</style>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+  }
+}
+</script>
+</head>
+<body>
+
+<script>
+  setTimeout(function () {
+    var el = document.getElementById('loading');
+    if (el && el.style.display !== 'none') {
+      document.getElementById('loading-msg').innerHTML = 'Three.js 还在加载或加载受阻：<br>本游戏通过 jsdelivr CDN 在线加载 Three.js（无需本地安装），请检查网络后刷新重试。';
+    }
+  }, 12000);
+</script>
+
+<div id="loading">
+  <div class="loader-ring"></div>
+  <h2>仔仔世界 · 水上滑梯乐园</h2>
+  <p id="loading-msg">正在加载 Three.js 和建造水上乐园…<br>首次打开需要联网加载 Three.js（无需本地安装）</p>
+</div>
+
+<div id="canvas-wrap"></div>
+<div id="bubble-layer"></div>
+
+<!-- 左上信息面板 -->
+<div id="brand-panel" class="glass">
+  <div class="brand-row">
+    <div class="brand-badge">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M12 2.5l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 16.8l-5.6 2.9 1.1-6.2L3 9.1l6.2-.9L12 2.5z" fill="#fff"/></svg>
+    </div>
+    <div>
+      <h1 class="brand-title">仔仔水上乐园</h1>
+      <div class="brand-sub">3D 滑梯 · 寻宝 · 换装 · 小伙伴</div>
+    </div>
+  </div>
+  <div class="stat-row">
+    <div class="stat-chip" title="金币">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#ffca28" stroke="#e59b00" stroke-width="2"/><circle cx="12" cy="12" r="6.5" fill="none" stroke="#fff3c4" stroke-width="1.5"/><path d="M12 7.5l1.3 2.7 3 .4-2.2 2.1.5 3-2.6-1.4-2.6 1.4.5-3-2.2-2.1 3-.4z" fill="#e59b00"/></svg>
+      <span id="coin-count">0</span>
+    </div>
+    <div class="stat-chip" title="星星">
+      <svg viewBox="0 0 24 24"><path d="M12 2l2.9 6.2 6.6.8-4.9 4.7 1.3 6.5L12 17.2 6.1 20.2l1.3-6.5L2.5 9l6.6-.8z" fill="#ffd84d" stroke="#f39c12" stroke-width="1.4"/></svg>
+      <span id="star-count">0</span>
+    </div>
+    <div class="stat-chip" title="滑行次数">
+      <svg viewBox="0 0 24 24"><path d="M4 5c7 0 5 14 15 14" stroke="#38b6ff" stroke-width="3.5" fill="none" stroke-linecap="round"/><circle cx="5" cy="5" r="2.5" fill="#ff6f9c"/></svg>
+      <span id="slide-count">0</span>
+    </div>
+  </div>
+  <div class="missions">
+    <div class="missions-title"><span>乐园小任务</span><span id="mission-progress">0/5</span></div>
+    <div id="mission-list"></div>
+  </div>
+  <button class="hint-toggle" id="hint-btn">玩法说明（点击展开/收起）</button>
+  <div id="hint-text">
+    <b>WASD / 方向键</b>：走动（镜头相对方向）<br>
+    <b>Space 空格</b>：跳跃 / 滑道上提前跳下<br>
+    <b>A / D</b>：在滑道上左右移动吃金币<br>
+    <b>鼠标拖动</b>：旋转视角 · <b>滚轮</b>：缩放<br>
+    从<b>滑梯后面彩虹坡道</b>走上高台，踩进彩色入口圈自动开滑！水池边的蹦床可以弹很高哦。
+  </div>
+</div>
+
+<!-- 右上操作 -->
+<div id="top-actions">
+  <button class="icon-btn" id="dress-toggle" title="打开换装间">
+    <svg viewBox="0 0 24 24" fill="none"><path d="M9 4l3 2 3-2 4 3-2 4-2-1v9H9v-9l-2 1-2-4 4-3z" fill="#ff6f9c"/></svg>
+    换装间
+  </button>
+  <button class="icon-btn" id="wave-btn" title="跳个舞 / 打招呼">打招呼</button>
+  <button class="icon-btn" id="cam-btn" title="视角回正">
+    <svg viewBox="0 0 24 24" fill="none"><path d="M4 8h3l2-2h6l2 2h3v11H4V8z" stroke="#38b6ff" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5" stroke="#38b6ff" stroke-width="2"/></svg>
+  </button>
+  <button class="icon-btn" id="sound-btn" title="音效开关">
+    <svg id="sound-icon" viewBox="0 0 24 24" fill="none"><path d="M4 9h4l5-4v14l-5-4H4V9z" fill="#2ed3b7"/><path d="M16 8c2 2 2 6 0 8M18.5 5.5c3.5 3.5 3.5 9.5 0 13" stroke="#2ed3b7" stroke-width="2" stroke-linecap="round"/></svg>
+  </button>
+</div>
+
+<!-- 换装面板 -->
+<div id="dress-panel" class="glass">
+  <div class="dress-head">
+    <h3>仔仔换装间</h3>
+    <button class="dress-close" id="dress-close">×</button>
+  </div>
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="skin">肤色</button>
+    <button class="tab-btn" data-tab="hair">发型</button>
+    <button class="tab-btn" data-tab="outfit">衣服</button>
+    <button class="tab-btn" data-tab="acc">配饰</button>
+  </div>
+  <div id="dress-body"></div>
+  <div class="dress-footer">
+    <button class="small-btn random" id="random-btn">随机搭配一套</button>
+    <button class="small-btn dance" id="dance-btn">原地跳个舞</button>
+  </div>
+</div>
+
+<div id="slide-hud" class="glass">
+  <div id="slide-name">粉色极速道</div>
+  <div class="speed-bar"><div id="speed-fill"></div></div>
+  <div id="slide-sub">A / D 左右吃金币 · Space 跳下</div>
+</div>
+
+<div id="toast-wrap"></div>
+<div id="joystick"><div id="joy-knob"></div></div>
+<button id="jump-btn">跳跃</button>
+
+<script type="module">
+import * as THREE from 'three';
+
+// 防止 CDN 长时间无响应时用户干等
+const loadingMsg = document.getElementById('loading-msg');
+window.addEventListener('error', (e) => {
+  if (!document.getElementById('loading').style.display || document.getElementById('loading').style.display !== 'none') {
+    loadingMsg.innerHTML = '加载遇到问题：请确认网络可以访问 jsdelivr CDN（用于在线加载 Three.js），<br>然后刷新页面重试。';
+  }
+});
+
+/* ==================== 基础配置与换装选项 ==================== */
+const SKINS = ['#ffe6d5', '#ffd2b0', '#f2b68e', '#d99368', '#b06f47', '#7d4b2c'];
+const SKIN_NAMES = ['奶白肌', '蜜桃肌', '小麦肌', '焦糖肌', '可可肌', '巧克力肌'];
+const HAIR_COLORS = ['#3b2b26', '#7a4b2a', '#f2c14e', '#ff7aa2', '#6fb7ff', '#b388ff', '#f7f4ef', '#5d6b78'];
+const HAIR_STYLES = ['清爽短发', '双马尾', '丸子头', '蓬松卷卷', '元气呆毛'];
+const OUTFIT_COLORS = ['#ff6f9c', '#38b6ff', '#2ed3b7', '#ffb800', '#b388ff', '#ff8a4c', '#4cc9f0', '#f72585'];
+const OUTFIT_STYLES = ['元气T恤', '可爱背带裤', '蓬蓬小裙子', '清爽度假泳衣'];
+const HEADGEARS = ['无头饰', '小皇冠', '遮阳草帽', '棒球帽', '派对尖帽'];
+const ACCESSORIES = ['无配饰', '酷酷墨镜', '圆圆眼镜', '音乐耳机', '大蝴蝶结', '小鸭泳圈'];
+
+const playerCfg = {
+  skin: SKINS[1], hairStyle: 1, hairColor: HAIR_COLORS[0],
+  outfitStyle: 0, outfitColor: OUTFIT_COLORS[0],
+  headgear: 0, accessory: 0
+};
+
+const NPC_NAMES = ['桃桃', '阿布', '泡芙', '小葵', '嘟嘟', '米卡', '团子', '乐乐', '糖糖', '皮皮', '可可', '饭团'];
+const IDLE_LINES = [
+  '今天太阳好好呀！', '水上滑梯太刺激啦～', '我攒了好多金币！', '有人一起去彩虹滑道吗？',
+  '水池里凉凉的，好舒服！', '快看天上有一道彩虹！', '我的新发型好看吗？', '一起来找星星吧！',
+  '从坡道后面可以爬上高台哦', '蹦床可以弹得好高好高！'
+];
+const NEAR_LINES = [
+  '嗨！一起来玩水呀！', '你也来滑滑梯的吗？', '这个乐园我最熟啦！', '要不要比谁先滑下去？',
+  '你的衣服真好看！', '滑梯下面的金币最多啦！'
+];
+
+/* ==================== 音效（WebAudio 合成，无需外部音频文件） ==================== */
+let audioCtx = null, soundOn = true;
+function ensureAudio() {
+  if (!audioCtx) {
+    try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {}
+  }
+  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+}
+function tone(freq, dur, type = 'sine', vol = 0.14, delay = 0, endFreq = null) {
+  if (!soundOn || !audioCtx) return;
+  const t0 = audioCtx.currentTime + delay;
+  const osc = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, t0);
+  if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, t0 + dur);
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.linearRampToValueAtTime(vol, t0 + 0.015);
+  g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+  osc.connect(g); g.connect(audioCtx.destination);
+  osc.start(t0); osc.stop(t0 + dur + 0.02);
+}
+function noiseBurst(dur = 0.35, vol = 0.16, freq = 900) {
+  if (!soundOn || !audioCtx) return;
+  const len = Math.floor(audioCtx.sampleRate * dur);
+  const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  const src = audioCtx.createBufferSource(); src.buffer = buf;
+  const filter = audioCtx.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = freq;
+  const g = audioCtx.createGain(); g.gain.value = vol;
+  src.connect(filter); filter.connect(g); g.connect(audioCtx.destination);
+  src.start();
+}
+const sfx = {
+  coin() { tone(988, 0.09, 'sine', 0.13); tone(1319, 0.16, 'sine', 0.13, 0.07); },
+  star() { [659, 880, 1047, 1319].forEach((f, i) => tone(f, 0.18, 'triangle', 0.13, i * 0.055)); },
+  jump() { tone(330, 0.18, 'sine', 0.12, 0, 660); },
+  splash() { noiseBurst(0.42, 0.22, 1200); tone(240, 0.25, 'sine', 0.08, 0, 90); },
+  pop() { tone(520, 0.1, 'sine', 0.1, 0, 880); },
+  slideGo() { noiseBurst(0.5, 0.12, 1600); tone(500, 0.35, 'triangle', 0.1, 0, 900); },
+  fanfare() { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.25, 'triangle', 0.14, i * 0.09)); }
+};
+
+/* ==================== Three.js 场景初始化 ==================== */
+const wrap = document.getElementById('canvas-wrap');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#8fdcff');
+scene.fog = new THREE.Fog('#bfeaff', 65, 190);
+
+const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 400);
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+wrap.appendChild(renderer.domElement);
+
+const hemi = new THREE.HemisphereLight('#e8f8ff', '#ffd9a8', 1.15);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight('#fff7e8', 1.75);
+sun.position.set(28, 46, 24);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -50; sun.shadow.camera.right = 50;
+sun.shadow.camera.top = 50; sun.shadow.camera.bottom = -50;
+sun.shadow.camera.near = 5; sun.shadow.camera.far = 120;
+sun.shadow.bias = -0.0005;
+scene.add(sun);
+const fillLight = new THREE.DirectionalLight('#b8ecff', 0.45);
+fillLight.position.set(-30, 20, -20);
+scene.add(fillLight);
+
+const clock = new THREE.Clock();
+const UP = new THREE.Vector3(0, 1, 0);
+const matCache = new Map();
+function mat(color, roughness = 0.65, metalness = 0.0, extra = {}) {
+  const key = `${color}_${roughness}_${metalness}_${JSON.stringify(extra)}`;
+  if (!matCache.has(key)) {
+    matCache.set(key, new THREE.MeshStandardMaterial({ color, roughness, metalness, ...extra }));
+  }
+  return matCache.get(key);
+}
+
+/* ==================== 地形参数 ==================== */
+const POOL_C = { x: 0, z: 16, r: 16 };
+const WATER_Y = -0.2;
+const PLATFORM = { minX: -7.6, maxX: 7.6, minZ: -14.2, maxZ: -3.5, y: 12 };
+const RAMP = { minX: -3.2, maxX: 3.2, minZ: -34, maxZ: -14 };
+
+function smoothstep(a, b, x) {
+  const t = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+function poolDist(x, z) { return Math.hypot(x - POOL_C.x, z - POOL_C.z); }
+function poolFloorY(x, z) {
+  const d = poolDist(x, z);
+  return -1.45 * (1 - smoothstep(9.5, POOL_C.r, d));
+}
+function inPlatform(x, z) {
+  return x >= PLATFORM.minX && x <= PLATFORM.maxX && z >= PLATFORM.minZ && z <= PLATFORM.maxZ;
+}
+function inRamp(x, z) {
+  return x >= RAMP.minX && x <= RAMP.maxX && z >= RAMP.minZ && z <= RAMP.maxZ + 0.3;
+}
+function rampHeight(z) { return 12 * THREE.MathUtils.clamp((z + 34) / 20, 0, 1); }
+
+// 返回地面支撑高度（考虑玩家当前高度，避免在高台下方被传送到台顶）
+function groundHeightAt(x, z, currentY) {
+  if (inRamp(x, z) && currentY > rampHeight(z) - 2.2) return rampHeight(z);
+  if (inPlatform(x, z) && currentY > 10.0) return PLATFORM.y;
+  if (poolDist(x, z) < POOL_C.r) return poolFloorY(x, z);
+  return 0;
+}
+
+/* ==================== 场景装饰建造 ==================== */
+function addMesh(geo, material, x = 0, y = 0, z = 0, parent = scene, shadow = true) {
+  const m = new THREE.Mesh(geo, material);
+  m.position.set(x, y, z);
+  m.castShadow = shadow; m.receiveShadow = true;
+  parent.add(m);
+  return m;
+}
+
+// 大海与天空装饰
+const ocean = addMesh(new THREE.CircleGeometry(320, 64), mat('#35b6e8', 0.28, 0.08), 0, -0.65, 0, scene, false);
+ocean.rotation.x = -Math.PI / 2;
+
+// 带泳池洞口的沙滩岛（ExtrudeGeometry 后旋转，shape.y 对应 -z）
+(function buildIsland() {
+  const shape = new THREE.Shape();
+  shape.absarc(0, 0, 54, 0, Math.PI * 2, false);
+  const hole = new THREE.Path();
+  hole.absarc(POOL_C.x, -POOL_C.z, POOL_C.r, 0, Math.PI * 2, true);
+  shape.holes.push(hole);
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: 3.4, bevelEnabled: false, curveSegments: 72 });
+  geo.rotateX(-Math.PI / 2);
+  const island = new THREE.Mesh(geo, [mat('#ffe7bd', 0.9), mat('#f3c78e', 0.9)]);
+  island.position.y = -3.4;
+  island.receiveShadow = true;
+  scene.add(island);
+
+  // 泳池周围一圈奶油色步道砖 + 外圈草地（都以泳池中心为圆心，绝不会盖住水面）
+  const deck = addMesh(new THREE.RingGeometry(16.02, 19.2, 96), mat('#fff4dc', 0.85), POOL_C.x, 0.025, POOL_C.z, scene, false);
+  deck.rotation.x = -Math.PI / 2;
+  const grass = addMesh(new THREE.RingGeometry(19.2, 33.5, 96), mat('#a8e6a3', 0.9), POOL_C.x, 0.03, POOL_C.z, scene, false);
+  grass.rotation.x = -Math.PI / 2;
+  // 中央连接广场
+  addMesh(new THREE.CylinderGeometry(9.5, 9.5, 0.05, 48), mat('#fff4dc', 0.85), 0, 0.045, -22, scene, false);
+
+  // 池底斜坡网格 + 泳池水面
+  const segR = 36, segA = 72, verts = [], idx = [];
+  for (let i = 0; i <= segR; i++) {
+    const r = (i / segR) * POOL_C.r;
+    const y = poolFloorY(POOL_C.x + r, POOL_C.z);
+    for (let j = 0; j <= segA; j++) {
+      const a = (j / segA) * Math.PI * 2;
+      verts.push(POOL_C.x + Math.cos(a) * r, y + 0.01, POOL_C.z + Math.sin(a) * r);
+    }
+  }
+  for (let i = 0; i < segR; i++) {
+    for (let j = 0; j < segA; j++) {
+      const a = i * (segA + 1) + j, b = a + segA + 1;
+      idx.push(a, b, a + 1, a + 1, b, b + 1);
+    }
+  }
+  const bowlGeo = new THREE.BufferGeometry();
+  bowlGeo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  bowlGeo.setIndex(idx); bowlGeo.computeVertexNormals();
+  const bowlMat = new THREE.MeshStandardMaterial({ color: '#b8f0ff', roughness: 0.6, side: THREE.DoubleSide });
+  scene.add(new THREE.Mesh(bowlGeo, bowlMat));
+
+  // 池边白边环
+  const rim = addMesh(new THREE.TorusGeometry(POOL_C.r, 0.28, 12, 96), mat('#ffffff', 0.4), POOL_C.x, 0.06, POOL_C.z, scene, false);
+  rim.rotation.x = Math.PI / 2;
+})();
+
+const waterMat = new THREE.MeshStandardMaterial({
+  color: '#38cdf2', transparent: true, opacity: 0.66, roughness: 0.12, metalness: 0.05
+});
+const poolWater = addMesh(new THREE.CircleGeometry(POOL_C.r - 0.2, 72), waterMat, POOL_C.x, WATER_Y, POOL_C.z, scene, false);
+poolWater.rotation.x = -Math.PI / 2;
+
+// 水面波纹圈
+const ripples = [];
+for (let i = 0; i < 10; i++) {
+  const r = addMesh(new THREE.RingGeometry(0.8, 0.94, 32), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.5, side: THREE.DoubleSide }), 0, WATER_Y + 0.03, 0, scene, false);
+  r.rotation.x = -Math.PI / 2;
+  ripples.push({ mesh: r, phase: Math.random() * 4, x: (Math.random() - 0.5) * 22, z: POOL_C.z + (Math.random() - 0.5) * 22 });
+}
+
+// 文字牌匾工具
+function makeSign(text, bgColor, w = 8, h = 2, textColor = '#ffffff') {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = bgColor;
+  ctx.beginPath(); ctx.roundRect(4, 4, 504, 120, 32); ctx.fill();
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 8; ctx.stroke();
+  ctx.fillStyle = textColor; ctx.font = 'bold 56px "PingFang SC","Microsoft YaHei",sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(text, 256, 68);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide }));
+}
+
+/* ==================== 高台、彩虹坡道与蹦床 ==================== */
+(function buildTower() {
+  const colMat = mat('#ffffff', 0.5);
+  [[-6.5, -13], [6.5, -13], [-6.5, -5], [6.5, -5], [0, -13.5]].forEach(([x, z]) => {
+    addMesh(new THREE.CylinderGeometry(0.65, 0.75, 12, 20), colMat, x, 6, z);
+  });
+
+  // 圆角高台
+  const w = PLATFORM.maxX - PLATFORM.minX, d = PLATFORM.maxZ - PLATFORM.minZ;
+  const s = new THREE.Shape();
+  const r = 1.2, hw = w / 2, hd = d / 2;
+  s.moveTo(-hw + r, -hd); s.lineTo(hw - r, -hd); s.quadraticCurveTo(hw, -hd, hw, -hd + r);
+  s.lineTo(hw, hd - r); s.quadraticCurveTo(hw, hd, hw - r, hd);
+  s.lineTo(-hw + r, hd); s.quadraticCurveTo(-hw, hd, -hw, hd - r);
+  s.lineTo(-hw, -hd + r); s.quadraticCurveTo(-hw, -hd, -hw + r, -hd);
+  const slabGeo = new THREE.ExtrudeGeometry(s, { depth: 0.7, bevelEnabled: false });
+  slabGeo.rotateX(-Math.PI / 2);
+  const slab = new THREE.Mesh(slabGeo, mat('#ff9ec2', 0.5));
+  slab.position.set(0, PLATFORM.y - 0.7, (PLATFORM.minZ + PLATFORM.maxZ) / 2);
+  slab.castShadow = true; slab.receiveShadow = true;
+  scene.add(slab);
+
+  // 高台地面软垫
+  const matTop = addMesh(new THREE.BoxGeometry(w - 0.6, 0.06, d - 0.6), mat('#ffeaf3', 0.8), 0, PLATFORM.y + 0.03, (PLATFORM.minZ + PLATFORM.maxZ) / 2, scene, false);
+
+  // 顶部遮阳棚（放在高台后半部）
+  [[-6.6, -13.2], [6.6, -13.2]].forEach(([x, z]) => addMesh(new THREE.CylinderGeometry(0.18, 0.18, 5.4, 12), colMat, x, PLATFORM.y + 2.7, z));
+  const canopy = addMesh(new THREE.ConeGeometry(9.6, 3.2, 8), mat('#ffd166', 0.55), 0, PLATFORM.y + 6.8, -11.5);
+  canopy.rotation.y = Math.PI / 8;
+  const sign = makeSign('仔仔水上乐园', '#ff6f9c', 10, 2.4);
+  sign.position.set(0, PLATFORM.y + 4.6, -8.2);
+  scene.add(sign);
+
+  // 高台四周护栏（前缘滑梯入口留缺口）
+  const railMat = mat('#ffffff', 0.4);
+  for (let x = -7; x <= 7; x += 2) {
+    // 前缘只在滑梯入口之间加短护栏柱
+    if (Math.abs(x - 0) > 1.3 && Math.abs(x - 4.4) > 1.3 && Math.abs(x + 4.4) > 1.3) {
+      addMesh(new THREE.CylinderGeometry(0.09, 0.09, 1.1, 8), railMat, x, PLATFORM.y + 0.55, PLATFORM.maxZ - 0.2);
+    }
+    if (Math.abs(x) > 3.5) addMesh(new THREE.CylinderGeometry(0.09, 0.09, 1.1, 8), railMat, x, PLATFORM.y + 0.55, PLATFORM.minZ + 0.2);
+  }
+
+  // 彩虹坡道（从 z=-34 地面斜到 z=-14 高台）
+  const rampLen = Math.hypot(20, 12);
+  const rampGeo = new THREE.BoxGeometry(6.6, 0.5, rampLen);
+  const rampMesh = addMesh(rampGeo, mat('#e7f8ff', 0.7), 0, 6 - 0.25, -24);
+  rampMesh.rotation.x = -Math.atan2(12, 20);
+  // 彩虹条纹踏步
+  const rainbow = ['#ff6b8b', '#ff9f43', '#ffd32a', '#2ed3b7', '#38b6ff', '#b388ff'];
+  for (let i = 0; i < 20; i++) {
+    const z = -33.5 + i;
+    const y = rampHeight(z) + 0.05;
+    const stripe = addMesh(new THREE.BoxGeometry(6.2, 0.08, 0.86), mat(rainbow[i % 6], 0.55), 0, y, z, scene, false);
+    stripe.rotation.x = -Math.atan2(12, 20);
+  }
+  // 坡道扶手
+  [-3.25, 3.25].forEach((x) => {
+    for (let z = -34; z <= -14; z += 2.5) {
+      addMesh(new THREE.CylinderGeometry(0.08, 0.08, 1.2, 8), mat('#ffffff', 0.4), x, rampHeight(z) + 0.6, z);
+    }
+    const railCurve = new THREE.LineCurve3(new THREE.Vector3(x, 1.2, -34), new THREE.Vector3(x, 13.2, -14));
+    addMesh(new THREE.TubeGeometry(railCurve, 12, 0.09, 8, false), mat('#ff6f9c', 0.4), 0, 0, 0);
+  });
+
+  // 入口指示牌（在坡道底部）
+  const dirSign = makeSign('彩虹坡道 · 通往滑梯 ↑', '#2ed3b7', 8, 1.6);
+  dirSign.position.set(5.8, 3.1, -33.5);
+  scene.add(dirSign);
+  addMesh(new THREE.CylinderGeometry(0.12, 0.12, 3.4, 8), mat('#ffffff'), 5.8, 1.5, -33.6);
+})();
+
+// 蹦床
+const TRAMPOLINE = { x: -20, z: -4, r: 3.2 };
+(function buildTrampoline() {
+  addMesh(new THREE.CylinderGeometry(TRAMPOLINE.r + 0.3, TRAMPOLINE.r + 0.5, 0.7, 32), mat('#b388ff', 0.5), TRAMPOLINE.x, 0.35, TRAMPOLINE.z);
+  const pad = addMesh(new THREE.CylinderGeometry(TRAMPOLINE.r - 0.15, TRAMPOLINE.r - 0.15, 0.12, 32), mat('#4a3f8c', 0.7), TRAMPOLINE.x, 0.73, TRAMPOLINE.z);
+  pad.name = 'trampolinePad';
+  const ring = addMesh(new THREE.TorusGeometry(TRAMPOLINE.r - 0.1, 0.18, 10, 40), mat('#ffd166', 0.4), TRAMPOLINE.x, 0.78, TRAMPOLINE.z);
+  ring.rotation.x = Math.PI / 2;
+  const ts = makeSign('超级蹦床', '#b388ff', 4.4, 1.1);
+  ts.position.set(TRAMPOLINE.x, 2.2, TRAMPOLINE.z - TRAMPOLINE.r - 0.5);
+  scene.add(ts);
+})();
+
+// 椰子树、遮阳伞、躺椅、彩虹、云朵、热气球
+function makePalm(x, z, scale = 1) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(scale);
+  const pts = [new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.3, 2.2, 0.1), new THREE.Vector3(0.9, 4.5, 0.25), new THREE.Vector3(1.4, 6.4, 0.3)];
+  addMesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 10, 0.28, 10, false), mat('#b98555', 0.9), 0, 0, 0, g);
+  const top = pts[3];
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const leaf = addMesh(new THREE.SphereGeometry(1, 10, 8), mat(i % 2 ? '#38b764' : '#4fd07a', 0.8), top.x + Math.cos(a) * 1.4, top.y - 0.25, top.z + Math.sin(a) * 1.4, g);
+    leaf.scale.set(1.8, 0.22, 0.65);
+    leaf.rotation.y = -a;
+    leaf.rotation.z = -0.28;
+  }
+  addMesh(new THREE.SphereGeometry(0.26, 10, 8), mat('#7a4b2a'), top.x, top.y - 0.35, top.z, g);
+  scene.add(g);
+}
+[[28, 22], [-28, 22], [34, 4], [-34, 4], [30, -18], [-30, -18], [22, 38], [-22, 38], [14, -40], [-14, -40]].forEach(([x, z]) => makePalm(x, z, 1.05));
+
+function makeUmbrella(x, z, color) {
+  addMesh(new THREE.CylinderGeometry(0.09, 0.09, 3.4, 8), mat('#ffffff'), x, 1.7, z);
+  const cone = addMesh(new THREE.ConeGeometry(2.6, 1.2, 12), mat(color, 0.65), x, 3.4, z);
+  cone.castShadow = true;
+  // 沙滩躺椅
+  const chair = new THREE.Group(); chair.position.set(x + 1.8, 0, z + 1.2); chair.rotation.y = Math.PI * 0.25;
+  addMesh(new THREE.BoxGeometry(1.1, 0.18, 2.2), mat(color, 0.7), 0, 0.38, 0, chair);
+  const back = addMesh(new THREE.BoxGeometry(1.1, 0.16, 1.1), mat(color, 0.7), 0, 0.8, -1.0, chair);
+  back.rotation.x = -0.7;
+  addMesh(new THREE.BoxGeometry(0.9, 0.36, 1.9), mat('#ffffff', 0.9), 0, 0.18, 0, chair);
+  scene.add(chair);
+}
+makeUmbrella(24, 32, '#ff6f9c'); makeUmbrella(-25, 31, '#38b6ff');
+makeUmbrella(23, -24, '#2ed3b7'); makeUmbrella(-24, -26, '#ffb800');
+
+// 背景大彩虹
+(function buildRainbow() {
+  const colors = ['#ff5d73', '#ff9f43', '#ffd32a', '#2ed3b7', '#38b6ff', '#9b6bff'];
+  colors.forEach((c, i) => {
+    const arc = addMesh(new THREE.TorusGeometry(46 - i * 2.1, 0.95, 10, 80, Math.PI), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.62 }), 0, -2, -78, scene, false);
+    arc.rotation.z = 0;
+  });
+})();
+
+const clouds = [];
+for (let i = 0; i < 12; i++) {
+  const g = new THREE.Group();
+  for (let j = 0; j < 4; j++) {
+    const s = addMesh(new THREE.SphereGeometry(2.6 + Math.random() * 1.8, 12, 10), mat('#ffffff', 1), (j - 1.5) * 3.2, Math.random() * 1.2, 0, g, false);
+    s.castShadow = false;
+  }
+  g.position.set((Math.random() - 0.5) * 180, 32 + Math.random() * 22, -50 - Math.random() * 70);
+  scene.add(g);
+  clouds.push({ g, speed: 0.4 + Math.random() * 0.5 });
+}
+
+const balloons = [];
+for (let i = 0; i < 10; i++) {
+  const g = new THREE.Group();
+  const c = OUTFIT_COLORS[i % OUTFIT_COLORS.length];
+  addMesh(new THREE.SphereGeometry(0.9, 16, 12), mat(c, 0.3, 0.1), 0, 0, 0, g, false).scale.y = 1.2;
+  addMesh(new THREE.CylinderGeometry(0.04, 0.04, 1.6, 4), mat('#ffffff'), 0, -1.8, 0, g, false);
+  const a = (i / 10) * Math.PI * 2;
+  g.position.set(Math.cos(a) * (38 + (i % 3) * 6), 15 + (i % 4) * 4, Math.sin(a) * (38 + (i % 3) * 6));
+  scene.add(g);
+  balloons.push({ g, baseY: g.position.y, phase: i });
+}
+
+/* ==================== 三条水上滑梯 ==================== */
+// 滑梯截面：U 型半圆槽
+function buildSlideGeometry(curve, segments, radius) {
+  const crossN = 20;
+  const positions = [], uvs = [], indices = [];
+  const tmp = new THREE.Vector3(), tangent = new THREE.Vector3(), right = new THREE.Vector3(), normal = new THREE.Vector3();
+  for (let i = 0; i <= segments; i++) {
+    const u = i / segments;
+    curve.getPointAt(u, tmp);
+    curve.getTangentAt(u, tangent).normalize();
+    right.crossVectors(tangent, UP).normalize();
+    normal.crossVectors(right, tangent).normalize();
+    for (let j = 0; j <= crossN; j++) {
+      const f = j / crossN;
+      const theta = Math.PI + f * Math.PI; // 下半圆开口向上
+      const lx = Math.cos(theta) * radius;
+      const ly = Math.sin(theta) * radius * 0.85 + radius * 0.85; // 让槽底位于曲线下方
+      positions.push(
+        tmp.x + right.x * lx + normal.x * ly,
+        tmp.y + right.y * lx + normal.y * ly,
+        tmp.z + right.z * lx + normal.z * ly
+      );
+      uvs.push(f, u * 18);
+    }
+  }
+  for (let i = 0; i < segments; i++) {
+    for (let j = 0; j < crossN; j++) {
+      const a = i * (crossN + 1) + j, b = a + crossN + 1;
+      indices.push(a, a + 1, b, a + 1, b + 1, b);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function makeWaterFlowTexture(hexA, hexB) {
+  const c = document.createElement('canvas'); c.width = 64; c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = hexA; ctx.fillRect(0, 0, 64, 256);
+  ctx.strokeStyle = hexB; ctx.lineWidth = 5; ctx.lineCap = 'round';
+  for (let y = 0; y < 256; y += 32) {
+    ctx.beginPath(); ctx.moveTo(12, y); ctx.lineTo(12, y + 14); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(32, y + 10); ctx.lineTo(32, y + 26); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(52, y + 4); ctx.lineTo(52, y + 18); ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 3);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+const SLIDE_DEFS = [
+  {
+    name: '蓝色旋转滑道', color: '#2fa8ff', waterA: '#8ee4ff', waterB: '#e8fbff',
+    pts: [[-4.4, 12.2, -5.2], [-4.4, 12.05, -2.5], [-10, 9.8, 0], [-12.2, 6.8, 4.5], [-9.2, 3.6, 9.5], [-10.2, 1.0, 15], [-10, -0.25, 21.5]]
+  },
+  {
+    name: '粉色极速滑道', color: '#ff5d94', waterA: '#9beeff', waterB: '#ffffff',
+    pts: [[0, 12.2, -5.2], [0, 12.05, -2.5], [0, 9.2, 2], [0, 5.0, 8], [0, 1.4, 14], [0, -0.25, 21.5]]
+  },
+  {
+    name: '彩虹弯道滑道', color: '#9b6bff', waterA: '#a5f2ff', waterB: '#fff5d6',
+    pts: [[4.4, 12.2, -5.2], [4.4, 12.05, -2.5], [10, 10.0, 0], [12.5, 7.0, 5], [8.2, 3.8, 10.5], [9.2, 1.0, 15.5], [9.5, -0.25, 21.5]]
+  }
+];
+
+const slides = SLIDE_DEFS.map((def, idx) => {
+  const curve = new THREE.CatmullRomCurve3(def.pts.map(p => new THREE.Vector3(...p)), false, 'catmullrom', 0.45);
+  const radius = 1.55;
+  const geo = buildSlideGeometry(curve, 160, radius);
+  const troughMat = mat(def.color, 0.35, 0.05, { side: THREE.DoubleSide });
+  const trough = new THREE.Mesh(geo, troughMat);
+  trough.castShadow = true; trough.receiveShadow = true;
+  scene.add(trough);
+
+  // 槽内流动水层
+  const waterTex = makeWaterFlowTexture(def.waterA, def.waterB);
+  const flowGeo = buildSlideGeometry(curve, 160, radius - 0.1);
+  const flowMat = new THREE.MeshBasicMaterial({ map: waterTex, transparent: true, opacity: 0.85, side: THREE.DoubleSide });
+  const flow = new THREE.Mesh(flowGeo, flowMat);
+  flow.position.y += 0.05;
+  scene.add(flow);
+
+  // 两侧白色护栏圆管
+  [-1, 1].forEach(side => {
+    const pts = [];
+    for (let i = 0; i <= 80; i++) {
+      const u = i / 80;
+      const p = curve.getPointAt(u), t = curve.getTangentAt(u).normalize();
+      const r = new THREE.Vector3().crossVectors(t, UP).normalize();
+      pts.push(p.clone().addScaledVector(r, side * radius).add(new THREE.Vector3(0, radius * 0.95, 0)));
+    }
+    addMesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 100, 0.11, 8, false), mat('#ffffff', 0.35), 0, 0, 0);
+  });
+
+  // 支撑柱
+  for (let i = 1; i < 10; i++) {
+    const u = i / 10;
+    const p = curve.getPointAt(u);
+    if (p.y > 2.5) {
+      addMesh(new THREE.CylinderGeometry(0.28, 0.32, p.y, 12), mat('#ffffff', 0.5), p.x, p.y / 2 - 0.3, p.z);
+    }
+  }
+
+  // 入口彩色出发圈 + 牌子
+  const entry = curve.getPointAt(0.018);
+  const ringGeo = new THREE.TorusGeometry(1.55, 0.14, 12, 40);
+  const ring = addMesh(ringGeo, mat(def.color, 0.3, 0.1, { emissive: def.color, emissiveIntensity: 0.25 }), entry.x, 12.12, entry.z);
+  ring.rotation.x = Math.PI / 2;
+
+  const label = makeSign(def.name, def.color, 4.6, 1.15);
+  label.position.set(entry.x, 14.35, entry.z - 0.8);
+  scene.add(label);
+  addMesh(new THREE.CylinderGeometry(0.07, 0.07, 2.3, 8), mat('#ffffff'), entry.x - 2.1, 13.1, entry.z - 0.85);
+  addMesh(new THREE.CylinderGeometry(0.07, 0.07, 2.3, 8), mat('#ffffff'), entry.x + 2.1, 13.1, entry.z - 0.85);
+
+  return { ...def, curve, length: curve.getLength(), entry, radius, waterTex };
+});
+
+/* ==================== 仔仔角色建模 ==================== */
+function buildZaizai(cfg) {
+  const root = new THREE.Group();
+  root.rotation.order = 'YXZ';
+  const bodyGroup = new THREE.Group(); // 身体整体（用于弹跳、坐滑梯倾斜）
+  root.add(bodyGroup);
+
+  const skinMat = new THREE.MeshStandardMaterial({ color: cfg.skin, roughness: 0.62 });
+  const outfitMat = new THREE.MeshStandardMaterial({ color: cfg.outfitColor, roughness: 0.65 });
+  const hairMat = new THREE.MeshStandardMaterial({ color: cfg.hairColor, roughness: 0.55 });
+  const darkMat = mat('#2a2320', 0.3);
+  const whiteMat = mat('#ffffff', 0.4);
+
+  // 腿（髋部旋转轴）
+  function makeLeg(side) {
+    const pivot = new THREE.Group();
+    pivot.position.set(side * 0.2, 0.62, 0);
+    const legMesh = addMesh(new THREE.CapsuleGeometry(0.13, 0.26, 6, 10), cfg.outfitStyle === 3 ? outfitMat : skinMat, 0, -0.24, 0, pivot);
+    legMesh.castShadow = true;
+    addMesh(new THREE.SphereGeometry(0.17, 12, 10), whiteMat, 0, -0.5, 0.05, pivot).scale.set(1, 0.72, 1.35);
+    bodyGroup.add(pivot);
+    return pivot;
+  }
+  const legL = makeLeg(-1), legR = makeLeg(1);
+
+  // 身体 / 服装
+  const torso = addMesh(new THREE.CapsuleGeometry(0.37, 0.36, 8, 16), outfitMat, 0, 0.98, 0, bodyGroup);
+  torso.castShadow = true;
+  if (cfg.outfitStyle === 1) {
+    // 背带裤：两条肩带 + 前兜
+    addMesh(new THREE.BoxGeometry(0.1, 0.52, 0.06), mat('#ffffff', 0.6), -0.18, 1.12, 0.34, bodyGroup);
+    addMesh(new THREE.BoxGeometry(0.1, 0.52, 0.06), mat('#ffffff', 0.6), 0.18, 1.12, 0.34, bodyGroup);
+    addMesh(new THREE.BoxGeometry(0.34, 0.24, 0.08), mat(cfg.outfitColor, 0.5), 0, 0.93, 0.36, bodyGroup);
+  } else if (cfg.outfitStyle === 2) {
+    // 小裙子裙摆
+    addMesh(new THREE.ConeGeometry(0.56, 0.48, 24, 1, true), new THREE.MeshStandardMaterial({ color: cfg.outfitColor, roughness: 0.7, side: THREE.DoubleSide }), 0, 0.68, 0, bodyGroup);
+  } else if (cfg.outfitStyle === 3) {
+    // 泳衣小泳裤
+    addMesh(new THREE.CylinderGeometry(0.37, 0.35, 0.22, 16), outfitMat, 0, 0.66, 0, bodyGroup);
+  }
+  // 领口装饰小圆点
+  if (cfg.outfitStyle === 0) {
+    addMesh(new THREE.SphereGeometry(0.07, 10, 8), whiteMat, 0, 1.12, 0.36, bodyGroup).scale.z = 0.4;
+  }
+
+  // 手臂（肩部旋转轴）
+  function makeArm(side) {
+    const pivot = new THREE.Group();
+    pivot.position.set(side * 0.44, 1.26, 0);
+    addMesh(new THREE.CapsuleGeometry(0.11, 0.28, 6, 10), skinMat, 0, -0.22, 0, pivot);
+    if (cfg.outfitStyle !== 3) addMesh(new THREE.CylinderGeometry(0.135, 0.125, 0.2, 12), outfitMat, 0, -0.06, 0, pivot);
+    bodyGroup.add(pivot);
+    return pivot;
+  }
+  const armL = makeArm(-1), armR = makeArm(1);
+
+  // 头部
+  const headGroup = new THREE.Group();
+  headGroup.position.set(0, 1.84, 0);
+  bodyGroup.add(headGroup);
+  const headMesh = addMesh(new THREE.SphereGeometry(0.6, 28, 22), skinMat, 0, 0, 0, headGroup);
+  headMesh.castShadow = true;
+
+  // 五官（面朝 +z）
+  [-1, 1].forEach(s => {
+    const eye = addMesh(new THREE.SphereGeometry(0.072, 12, 10), darkMat, s * 0.21, 0.05, 0.545, headGroup, false);
+    addMesh(new THREE.SphereGeometry(0.024, 8, 8), whiteMat, s * 0.21 + 0.022, 0.08, 0.608, headGroup, false);
+    const cheek = addMesh(new THREE.SphereGeometry(0.095, 12, 8), mat('#ff9eb5', 0.8), s * 0.33, -0.09, 0.48, headGroup, false);
+    cheek.scale.set(1.2, 0.7, 0.4);
+    cheek.rotation.y = s * 0.45;
+  });
+  const mouth = addMesh(new THREE.TorusGeometry(0.07, 0.016, 8, 16, Math.PI), darkMat, 0, -0.075, 0.572, headGroup, false);
+  mouth.rotation.z = Math.PI;
+
+  // 发型
+  const hairGroup = new THREE.Group();
+  headGroup.add(hairGroup);
+  const cap = addMesh(new THREE.SphereGeometry(0.635, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.52), hairMat, 0, 0.02, -0.02, hairGroup);
+  cap.rotation.x = -0.32;
+  // 刘海
+  for (let i = -1; i <= 1; i++) {
+    const bang = addMesh(new THREE.SphereGeometry(0.17, 12, 10), hairMat, i * 0.22, 0.33, 0.5, hairGroup);
+    bang.scale.set(1.15, 0.7, 0.65);
+  }
+  if (cfg.hairStyle === 1) {
+    [-1, 1].forEach(s => {
+      const pig = new THREE.Group(); pig.position.set(s * 0.62, 0.05, -0.06);
+      addMesh(new THREE.SphereGeometry(0.25, 14, 12), hairMat, s * 0.12, -0.05, 0, pig);
+      addMesh(new THREE.CapsuleGeometry(0.15, 0.3, 6, 10), hairMat, s * 0.18, -0.3, 0, pig).rotation.z = s * 0.35;
+      const tie = addMesh(new THREE.TorusGeometry(0.11, 0.04, 8, 16), outfitMat, s * 0.05, -0.02, 0, pig);
+      tie.rotation.y = Math.PI / 2;
+      hairGroup.add(pig);
+    });
+  } else if (cfg.hairStyle === 2) {
+    [-1, 1].forEach(s => {
+      addMesh(new THREE.SphereGeometry(0.25, 14, 12), hairMat, s * 0.4, 0.58, -0.04, hairGroup);
+      const tie = addMesh(new THREE.TorusGeometry(0.14, 0.035, 8, 16), outfitMat, s * 0.36, 0.48, -0.04, hairGroup);
+      tie.rotation.z = s * 0.6;
+    });
+  } else if (cfg.hairStyle === 3) {
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2;
+      const r = i % 2 === 0 ? 0.45 : 0.25;
+      const h = i % 2 === 0 ? 0.35 : 0.56;
+      addMesh(new THREE.SphereGeometry(0.21, 10, 10), hairMat, Math.cos(a) * r, h, Math.sin(a) * r, hairGroup);
+    }
+  } else if (cfg.hairStyle === 4) {
+    const ahoge = addMesh(new THREE.TorusGeometry(0.17, 0.035, 8, 18, Math.PI * 1.25), hairMat, 0.05, 0.68, 0, hairGroup);
+    ahoge.rotation.z = 0.2;
+  }
+
+  // 头饰
+  if (cfg.headgear === 1) {
+    // 小皇冠
+    const cg = new THREE.Group(); cg.position.set(0, 0.66, 0); cg.rotation.z = -0.12;
+    addMesh(new THREE.CylinderGeometry(0.28, 0.22, 0.2, 16, 1, true), mat('#ffd23f', 0.25, 0.7, { side: THREE.DoubleSide }), 0, 0, 0, cg);
+    addMesh(new THREE.TorusGeometry(0.25, 0.035, 8, 20), mat('#ffd23f', 0.25, 0.7), 0, 0.1, 0, cg).rotation.x = Math.PI / 2;
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      addMesh(new THREE.SphereGeometry(0.05, 8, 8), mat('#ffd23f', 0.25, 0.7), Math.cos(a) * 0.26, 0.14, Math.sin(a) * 0.26, cg);
+    }
+    headGroup.add(cg);
+  } else if (cfg.headgear === 2) {
+    // 遮阳草帽
+    addMesh(new THREE.CylinderGeometry(0.86, 0.92, 0.06, 28), mat('#f5d38a', 0.8), 0, 0.48, -0.04, headGroup);
+    addMesh(new THREE.CylinderGeometry(0.46, 0.56, 0.3, 24), mat('#f5d38a', 0.8), 0, 0.64, -0.04, headGroup);
+    addMesh(new THREE.CylinderGeometry(0.565, 0.565, 0.06, 24), outfitMat, 0, 0.53, -0.04, headGroup);
+  } else if (cfg.headgear === 3) {
+    // 棒球帽
+    const dome = addMesh(new THREE.SphereGeometry(0.63, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.46), outfitMat, 0, 0.06, -0.02, headGroup);
+    const brim = addMesh(new THREE.CylinderGeometry(0.42, 0.42, 0.05, 20, 1, false, -Math.PI * 0.42, Math.PI * 0.84), outfitMat, 0, 0.42, 0.3, headGroup);
+    brim.scale.set(1, 1, 1.6);
+  } else if (cfg.headgear === 4) {
+    // 派对尖帽
+    addMesh(new THREE.ConeGeometry(0.32, 0.68, 20), mat('#b388ff', 0.5), 0, 0.85, -0.05, headGroup);
+    addMesh(new THREE.SphereGeometry(0.11, 10, 10), mat('#ffd23f'), 0, 1.2, -0.05, headGroup);
+  }
+
+  // 随身配饰
+  const ringParts = [];
+  if (cfg.accessory === 1) {
+    // 墨镜
+    [-1, 1].forEach(s => {
+      const lens = addMesh(new THREE.CylinderGeometry(0.15, 0.15, 0.04, 18), mat('#222831', 0.15, 0.4), s * 0.21, 0.06, 0.6, headGroup);
+      lens.rotation.x = Math.PI / 2;
+    });
+    addMesh(new THREE.BoxGeometry(0.16, 0.03, 0.03), mat('#222831'), 0, 0.08, 0.62, headGroup);
+  } else if (cfg.accessory === 2) {
+    // 圆框眼镜
+    [-1, 1].forEach(s => {
+      addMesh(new THREE.TorusGeometry(0.13, 0.018, 8, 20), mat('#e59b00', 0.3, 0.6), s * 0.21, 0.05, 0.595, headGroup);
+    });
+    addMesh(new THREE.BoxGeometry(0.16, 0.025, 0.025), mat('#e59b00'), 0, 0.07, 0.6, headGroup);
+  } else if (cfg.accessory === 3) {
+    // 音乐耳机
+    addMesh(new THREE.TorusGeometry(0.66, 0.04, 8, 24, Math.PI), outfitMat, 0, 0.05, 0, headGroup);
+    [-1, 1].forEach(s => addMesh(new THREE.CylinderGeometry(0.16, 0.16, 0.12, 16), outfitMat, s * 0.65, 0.05, 0, headGroup).rotation.z = Math.PI / 2);
+  } else if (cfg.accessory === 4) {
+    // 大蝴蝶结
+    const bg = new THREE.Group(); bg.position.set(0.34, 0.48, 0.3); bg.rotation.z = -0.35;
+    const b1 = addMesh(new THREE.ConeGeometry(0.18, 0.26, 4), mat('#ff4d8d'), -0.14, 0, 0, bg); b1.rotation.z = Math.PI / 2;
+    const b2 = addMesh(new THREE.ConeGeometry(0.18, 0.26, 4), mat('#ff4d8d'), 0.14, 0, 0, bg); b2.rotation.z = -Math.PI / 2;
+    addMesh(new THREE.SphereGeometry(0.08, 10, 8), mat('#ffd166'), 0, 0, 0.05, bg);
+    headGroup.add(bg);
+  } else if (cfg.accessory === 5) {
+    // 小鸭泳圈（挂在腰间）
+    const rg = new THREE.Group(); rg.position.set(0, 0.72, 0); rg.rotation.x = Math.PI / 2;
+    addMesh(new THREE.TorusGeometry(0.66, 0.2, 14, 32), mat('#ffd426', 0.45), 0, 0, 0, rg);
+    // 鸭头放在泳圈外侧前方（在局部 XY 平面内）
+    const duck = new THREE.Group(); duck.position.set(0, 0.85, 0.05);
+    addMesh(new THREE.SphereGeometry(0.2, 12, 10), mat('#ffd426', 0.45), 0, 0, 0, duck);
+    const beak = addMesh(new THREE.BoxGeometry(0.18, 0.08, 0.16), mat('#ff7b29'), 0, -0.02, 0.2, duck);
+    [-1, 1].forEach(s => addMesh(new THREE.SphereGeometry(0.025, 6, 6), darkMat, s * 0.1, 0.06, 0.16, duck));
+    duck.rotation.x = -Math.PI / 2; // 抵消泳圈组的横躺
+    rg.add(duck);
+    bodyGroup.add(rg);
+    ringParts.push(rg);
+  }
+
+  return { group: root, bodyGroup, headGroup, armL, armR, legL, legR, ringParts };
+}
+
+// 角色姿态动画
+function animateZaizai(c, dt, t, opts = {}) {
+  const { speed = 0, sliding = false, inWater = false, dance = 0 } = opts;
+  const parts = c;
+  const ph = c.phase || 0;
+  parts.armL.rotation.set(0, 0, 0.14);
+  parts.armR.rotation.set(0, 0, -0.14);
+  parts.legL.rotation.set(0, 0, 0);
+  parts.legR.rotation.set(0, 0, 0);
+  parts.headGroup.rotation.set(0, 0, 0);
+  parts.bodyGroup.position.y = 0;
+  parts.bodyGroup.rotation.z = 0;
+  c.group.rotation.x *= 0.85;
+
+  if (dance > 0) {
+    const beat = t * 11;
+    parts.armL.rotation.z = 2.4 + Math.sin(beat) * 0.5;
+    parts.armR.rotation.z = -2.4 - Math.sin(beat + 1) * 0.5;
+    parts.legL.rotation.x = Math.sin(beat) * 0.35;
+    parts.legR.rotation.x = -Math.sin(beat) * 0.35;
+    parts.bodyGroup.position.y = Math.abs(Math.sin(beat)) * 0.2;
+    parts.bodyGroup.rotation.z = Math.sin(beat * 0.5) * 0.15;
+    parts.headGroup.rotation.z = Math.sin(beat * 0.5) * 0.2;
+    c.group.rotation.y += dt * 3.2;
+  } else if (sliding) {
+    c.group.rotation.x += (-0.28 - c.group.rotation.x) * 0.2;
+    parts.legL.rotation.x = -1.32 + Math.sin(t * 9) * 0.06;
+    parts.legR.rotation.x = -1.32 - Math.sin(t * 9) * 0.06;
+    parts.armL.rotation.z = 0.85; parts.armR.rotation.z = -0.85;
+    parts.armL.rotation.x = -0.6; parts.armR.rotation.x = -0.6;
+    parts.headGroup.rotation.x = -0.15;
+  } else if (inWater) {
+    parts.bodyGroup.position.y = Math.sin(t * 3.2 + ph) * 0.07;
+    parts.armL.rotation.x = Math.sin(t * 6 + ph) * 0.9 - 0.5;
+    parts.armR.rotation.x = -Math.sin(t * 6 + ph) * 0.9 - 0.5;
+    parts.legL.rotation.x = Math.sin(t * 7) * 0.45;
+    parts.legR.rotation.x = -Math.sin(t * 7) * 0.45;
+  } else if (!opts.onGround && opts.onGround !== undefined) {
+    parts.armL.rotation.z = 2.3; parts.armR.rotation.z = -2.3;
+    parts.legL.rotation.x = -0.5; parts.legR.rotation.x = 0.3;
+  } else if (speed > 0.4) {
+    c.walkPhase = (c.walkPhase || 0) + dt * speed * 3.1;
+    const s = Math.sin(c.walkPhase);
+    parts.legL.rotation.x = s * 0.75; parts.legR.rotation.x = -s * 0.75;
+    parts.armL.rotation.x = -s * 0.65; parts.armR.rotation.x = s * 0.65;
+    parts.bodyGroup.position.y = Math.abs(s) * 0.07;
+  } else {
+    parts.bodyGroup.position.y = Math.sin(t * 2.5 + ph) * 0.025;
+    parts.armL.rotation.z = 0.16 + Math.sin(t * 2 + ph) * 0.05;
+    parts.armR.rotation.z = -0.16 - Math.sin(t * 2 + ph) * 0.05;
+  }
+
+  // 泳圈在滑道时隐藏避免穿模
+  parts.ringParts.forEach(r => r.visible = !sliding);
+}
+
+/* ==================== 玩家 ==================== */
+const player = {
+  parts: null,
+  pos: new THREE.Vector3(0, 0, 33.5),
+  vel: new THREE.Vector3(),
+  heading: Math.PI, // 初始面向 -z（滑梯方向）
+  onGround: true,
+  inWater: false,
+  sliding: null, // { slide, u, speed, lateral }
+  danceTimer: 0,
+  phase: 0,
+  walkPhase: 0
+};
+function spawnPlayerMesh() {
+  if (player.parts) scene.remove(player.parts.group);
+  player.parts = buildZaizai(playerCfg);
+  player.parts.phase = 0;
+  player.parts.group.position.copy(player.pos);
+  player.parts.group.rotation.y = player.heading;
+  scene.add(player.parts.group);
+}
+spawnPlayerMesh();
+
+/* ==================== NPC 小伙伴 ==================== */
+const npcs = [];
+const bubbleLayer = document.getElementById('bubble-layer');
+
+function randomPointOnPlaza() {
+  for (let tries = 0; tries < 50; tries++) {
+    const a = Math.random() * Math.PI * 2, r = 21 + Math.random() * 22;
+    const x = Math.cos(a) * r, z = Math.sin(a) * r;
+    if (inPlatform(x, z) || inRamp(x, z)) continue;
+    if (Math.hypot(x - TRAMPOLINE.x, z - TRAMPOLINE.z) < 5) continue;
+    return new THREE.Vector3(x, 0, z);
+  }
+  return new THREE.Vector3(26, 0, 0);
+}
+
+function createNPC(i) {
+  const cfg = {
+    skin: SKINS[i % SKINS.length],
+    hairStyle: i % HAIR_STYLES.length,
+    hairColor: HAIR_COLORS[(i * 3) % HAIR_COLORS.length],
+    outfitStyle: i % OUTFIT_STYLES.length,
+    outfitColor: OUTFIT_COLORS[(i * 5) % OUTFIT_COLORS.length],
+    headgear: i % 4 === 0 ? (i % HEADGEARS.length) : 0,
+    accessory: i % 3 === 0 ? 5 : (i % 5 === 1 ? 1 : 0)
+  };
+  const parts = buildZaizai(cfg);
+  const mode = i < 6 ? 'walk' : (i < 8 ? 'swim' : 'slide');
+  const npcPhase = Math.random() * 10;
+  parts.phase = npcPhase;
+  const obj = {
+    name: NPC_NAMES[i % NPC_NAMES.length],
+    cfg, parts, mode, phase: npcPhase,
+    pos: new THREE.Vector3(), heading: Math.random() * Math.PI * 2,
+    target: null, speed: 0, danceTimer: 0, walkPhase: 0,
+    swimAngle: Math.random() * Math.PI * 2, swimR: 3 + Math.random() * 8, swimSpeed: (Math.random() * 0.4 + 0.35) * (i % 2 ? 1 : -1),
+    slide: null, slideU: 0, slideSpeed: 9, slideState: 'goUp', swimWait: 0,
+    bubbleEl: null, bubbleShow: 0, bubbleCool: 2 + Math.random() * 6
+  };
+  if (mode === 'walk') {
+    obj.pos.copy(randomPointOnPlaza());
+    obj.target = randomPointOnPlaza();
+  } else if (mode === 'swim') {
+    obj.pos.set(POOL_C.x + Math.cos(obj.swimAngle) * obj.swimR, poolFloorY(POOL_C.x, POOL_C.z) + 0.1, POOL_C.z + Math.sin(obj.swimAngle) * obj.swimR);
+  } else {
+    startNpcSlideLoop(obj, true);
+  }
+
+  const el = document.createElement('div');
+  el.className = 'bubble';
+  el.innerHTML = `<span class="b-name">${obj.name}</span><span class="b-text">${IDLE_LINES[i % IDLE_LINES.length]}</span>`;
+  bubbleLayer.appendChild(el);
+  obj.bubbleEl = el;
+
+  parts.group.position.copy(obj.pos);
+  scene.add(parts.group);
+  npcs.push(obj);
+  return obj;
+}
+
+function startNpcSlideLoop(obj, immediate = false) {
+  obj.slide = slides[Math.floor(Math.random() * slides.length)];
+  obj.slideU = immediate ? Math.random() * 0.6 : 0;
+  obj.slideSpeed = 10 + Math.random() * 5;
+  obj.slideState = 'sliding';
+  obj.pos.copy(obj.slide.curve.getPointAt(obj.slideU));
+}
+
+for (let i = 0; i < 12; i++) createNPC(i);
+
+function showBubble(obj, text, dur = 3.6) {
+  obj.bubbleEl.querySelector('.b-text').textContent = text;
+  obj.bubbleShow = dur;
+  obj.bubbleEl.style.display = 'block';
+}
+
+/* ==================== 金币与星星 ==================== */
+function makeStarGeometry() {
+  const shape = new THREE.Shape();
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 === 0 ? 0.62 : 0.28;
+    const a = (i / 10) * Math.PI * 2 + Math.PI / 2;
+    const x = Math.cos(a) * r, y = Math.sin(a) * r;
+    if (i === 0) shape.moveTo(x, y); else shape.lineTo(x, y);
+  }
+  shape.closePath();
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.16, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.04, bevelSegments: 2 });
+  geo.center();
+  return geo;
+}
+const coinGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.12, 24);
+coinGeo.rotateX(Math.PI / 2);
+const coinMat = mat('#ffca28', 0.25, 0.55, { emissive: '#ff9f00', emissiveIntensity: 0.12 });
+const starGeo = makeStarGeometry();
+const starMat = mat('#ffd84d', 0.3, 0.35, { emissive: '#ffae00', emissiveIntensity: 0.3 });
+
+const collectibles = [];
+function addCollectible(type, pos, slide = null, u = 0, lateral = 0) {
+  const mesh = type === 'coin'
+    ? new THREE.Mesh(coinGeo, coinMat)
+    : new THREE.Mesh(starGeo, starMat);
+  mesh.position.copy(pos);
+  mesh.castShadow = false;
+  scene.add(mesh);
+  collectibles.push({ type, mesh, basePos: pos.clone(), slide, u, lateral, active: true, respawn: 0, phase: Math.random() * 6.28, scale: 1 });
+}
+
+// 滑道上的金币与星星（错落左右分布，鼓励玩家在滑道上左右移动）
+slides.forEach(sl => {
+  for (let i = 1; i <= 16; i++) {
+    const u = 0.07 + (i / 17) * 0.85;
+    const p = sl.curve.getPointAt(u);
+    const t = sl.curve.getTangentAt(u).normalize();
+    const r = new THREE.Vector3().crossVectors(t, UP).normalize();
+    const lateral = (i % 3 - 1) * 0.65;
+    const pos = p.clone().addScaledVector(r, lateral).add(new THREE.Vector3(0, 0.85, 0));
+    addCollectible(i % 5 === 0 ? 'star' : 'coin', pos, sl, u, lateral);
+  }
+});
+
+// 高台上的奖励
+for (let x = -5; x <= 5; x += 2.5) {
+  addCollectible('coin', new THREE.Vector3(x, 13, -11));
+}
+addCollectible('star', new THREE.Vector3(0, 13.4, -11.5));
+
+// 泳池周围一圈寻宝路线
+for (let i = 0; i < 28; i++) {
+  const a = (i / 28) * Math.PI * 2;
+  if (Math.abs(Math.sin(a)) > 0.88 && Math.cos(a) < -0.2) continue;
+  const r = 17.9;
+  const x = POOL_C.x + Math.cos(a) * r, z = POOL_C.z + Math.sin(a) * r;
+  addCollectible(i % 7 === 0 ? 'star' : 'coin', new THREE.Vector3(x, 0.9, z));
+}
+
+// 草坪外围与坡道旁
+for (let i = 0; i < 26; i++) {
+  const a = (i / 26) * Math.PI * 2 + 0.1;
+  const r = 26 + (i % 3) * 4;
+  const x = Math.cos(a) * r, z = Math.sin(a) * r;
+  if (inRamp(x, z) || inPlatform(x, z)) continue;
+  addCollectible(i % 6 === 0 ? 'star' : 'coin', new THREE.Vector3(x, 0.95, z));
+}
+// 坡道沿途
+for (let z = -32; z <= -15; z += 2.4) {
+  addCollectible('coin', new THREE.Vector3((Math.round(z) % 2) * 1.2, rampHeight(z) + 0.95, z));
+}
+// 泳池上空的高空星星（从蹦床或滑道飞跃可拿到）
+[[0, 6.5, 16], [-6, 5, 14], [6, 5.5, 18], [0, 9.5, 10], [TRAMPOLINE.x, 9.5, TRAMPOLINE.z]].forEach(p => {
+  addCollectible('star', new THREE.Vector3(p[0], p[1], p[2]));
+});
+
+/* ==================== 粒子系统（水花、星星闪光、彩带） ==================== */
+const particles = [];
+const particleGeo = new THREE.SphereGeometry(0.12, 8, 6);
+const confettiGeo = new THREE.BoxGeometry(0.16, 0.05, 0.22);
+function emitParticles(pos, count, color, opts = {}) {
+  const { spread = 4, up = 6, size = 1, life = 0.8, confetti = false, gravity = 16 } = opts;
+  for (let i = 0; i < count; i++) {
+    const m = new THREE.Mesh(confetti ? confettiGeo : particleGeo, new THREE.MeshBasicMaterial({ color: confetti ? OUTFIT_COLORS[i % OUTFIT_COLORS.length] : color, transparent: true }));
+    m.position.copy(pos);
+    m.scale.setScalar(size);
+    scene.add(m);
+    particles.push({
+      mesh: m,
+      vel: new THREE.Vector3((Math.random() - 0.5) * spread * 2, Math.random() * up + 1.5, (Math.random() - 0.5) * spread * 2),
+      life, maxLife: life, gravity
+    });
+  }
+}
+function updateParticles(dt) {
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.life -= dt;
+    if (p.life <= 0) {
+      scene.remove(p.mesh); p.mesh.material.dispose();
+      particles.splice(i, 1); continue;
+    }
+    p.vel.y -= p.gravity * dt;
+    p.mesh.position.addScaledVector(p.vel, dt);
+    p.mesh.rotation.x += dt * 6; p.mesh.rotation.z += dt * 5;
+    p.mesh.material.opacity = Math.min(1, p.life / p.maxLife * 1.5);
+  }
+}
+
+/* ==================== 游戏数值与任务 ==================== */
+const stats = { coins: 0, stars: 0, slides: 0, dressChanges: 0 };
+const MISSIONS = [
+  { id: 'slide1', label: '完成 1 次滑梯冲浪', target: 1, get: () => stats.slides },
+  { id: 'coin30', label: '收集 30 枚金币', target: 30, get: () => stats.coins },
+  { id: 'star8', label: '收集 8 颗大星星', target: 8, get: () => stats.stars },
+  { id: 'dress1', label: '换一套新造型', target: 1, get: () => stats.dressChanges },
+  { id: 'slide5', label: '滑梯高手（滑行 5 次）', target: 5, get: () => stats.slides }
+];
+const doneMissions = new Set();
+const missionListEl = document.getElementById('mission-list');
+
+function renderMissions() {
+  missionListEl.innerHTML = MISSIONS.map(m => {
+    const v = Math.min(m.target, m.get()), done = doneMissions.has(m.id);
+    return `<div class="mission ${done ? 'done' : ''}"><span>${done ? '✓ ' : '· '}${m.label}</span><span class="m-right">${done ? '完成' : v + '/' + m.target}</span></div>`;
+  }).join('');
+  document.getElementById('mission-progress').textContent = `${doneMissions.size}/${MISSIONS.length}`;
+}
+function checkMissions() {
+  for (const m of MISSIONS) {
+    if (!doneMissions.has(m.id) && m.get() >= m.target) {
+      doneMissions.add(m.id);
+      sfx.fanfare();
+      toast(`任务达成：${m.label}！撒花庆祝～`);
+      emitParticles(player.pos.clone().add(new THREE.Vector3(0, 2.5, 0)), 45, '#ffd84d', { spread: 6, up: 9, life: 2, confetti: true, gravity: 6 });
+    }
+  }
+  renderMissions();
+  document.getElementById('coin-count').textContent = stats.coins;
+  document.getElementById('star-count').textContent = stats.stars;
+  document.getElementById('slide-count').textContent = stats.slides;
+}
+renderMissions();
+
+let toastTimer = null;
+function toast(text, dur = 2600) {
+  const wrapEl = document.getElementById('toast-wrap');
+  const el = document.createElement('div');
+  el.className = 'toast'; el.textContent = text;
+  wrapEl.appendChild(el);
+  while (wrapEl.children.length > 3) wrapEl.removeChild(wrapEl.firstChild);
+  setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .3s'; setTimeout(() => el.remove(), 320); }, dur);
+}
+
+/* ==================== 滑道逻辑 ==================== */
+const slideHud = document.getElementById('slide-hud');
+const slideNameEl = document.getElementById('slide-name');
+const speedFillEl = document.getElementById('speed-fill');
+
+function startSlide(slideObj, entity, isPlayer = false) {
+  entity.sliding = { slide: slideObj, u: 0.012, speed: 7.5, lateral: 0 };
+  entity.onGround = false;
+  if (isPlayer) {
+    sfx.slideGo();
+    toast(`坐上「${slideObj.name}」出发！按 A/D 左右吃金币`);
+    slideNameEl.textContent = slideObj.name;
+    slideHud.classList.add('show');
+  }
+}
+
+function updateSlideEntity(entity, dt, isPlayer) {
+  const s = entity.sliding;
+  const curve = s.slide.curve;
+  const t = curve.getTangentAt(Math.min(s.u, 0.999)).normalize();
+  const slopeBoost = Math.max(0, -t.y) * 26;
+  s.speed += (slopeBoost - 5.5) * dt;
+  s.speed = THREE.MathUtils.clamp(s.speed, 7, 30);
+  s.u += (s.speed * dt) / s.slide.length;
+
+  if (isPlayer) {
+    const lean = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+    s.lateral = THREE.MathUtils.clamp(s.lateral + lean * dt * 3.2, -0.85, 0.85);
+    speedFillEl.style.width = `${Math.round((s.speed - 6) / 24 * 100)}%`;
+  }
+
+  const u = Math.min(s.u, 1);
+  const p = curve.getPointAt(u);
+  const tan = curve.getTangentAt(u).normalize();
+  const right = new THREE.Vector3().crossVectors(tan, UP).normalize();
+  entity.pos.copy(p).addScaledVector(right, s.lateral || 0).add(new THREE.Vector3(0, 0.35, 0));
+  entity.heading = Math.atan2(tan.x, tan.z);
+  entity.groupPitch = Math.asin(THREE.MathUtils.clamp(-tan.y, -1, 1)) * 0.75;
+
+  // 滑道尾端水花粒子
+  if (Math.random() < 0.7) {
+    emitParticles(entity.pos.clone().addScaledVector(tan, -0.5), 1, '#dffaff', { spread: 2, up: 2, size: 0.8, life: 0.45, gravity: 12 });
+  }
+
+  if (s.u >= 1) {
+    if (entity.vel) {
+      entity.vel.copy(tan).multiplyScalar(s.speed * 0.85);
+      entity.vel.y = Math.max(entity.vel.y, 2.5) + 4.2;
+    }
+    entity.sliding = null;
+    entity.groupPitch = 0;
+    entity.onGround = false;
+    if (isPlayer) {
+      stats.slides++;
+      stats.coins += 2;
+      toast(`漂亮落水！滑行奖励 +2 金币（共滑行 ${stats.slides} 次）`);
+      document.getElementById('coin-count').textContent = stats.coins;
+      document.getElementById('slide-count').textContent = stats.slides;
+      slideHud.classList.remove('show');
+      checkMissions();
+    }
+  }
+}
+
+function stopPlayerSlide(jumpOff) {
+  if (!player.sliding) return;
+  const s = player.sliding;
+  const curve = s.slide.curve;
+  const tan = curve.getTangentAt(Math.min(s.u, 0.99)).normalize();
+  player.vel.copy(tan).multiplyScalar(s.speed * 0.7);
+  if (jumpOff) player.vel.y = 7.5;
+  player.sliding = null;
+  player.groupPitch = 0;
+  slideHud.classList.remove('show');
+}
+
+/* ==================== 输入控制 ==================== */
+const keys = {};
+window.addEventListener('keydown', (e) => {
+  ensureAudio();
+  keys[e.code] = true;
+  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+  if (e.code === 'Space' && !e.repeat) doJump();
+  if (e.code === 'KeyE' && !e.repeat) triggerDance();
+});
+window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+
+let camYaw = 0, camPitch = 0.42, camDist = 11.5;
+let dragging = false, lastPX = 0, lastPY = 0;
+const dom = renderer.domElement;
+dom.addEventListener('pointerdown', (e) => {
+  ensureAudio();
+  dragging = true; lastPX = e.clientX; lastPY = e.clientY;
+  if (e.pointerType === 'touch' && !document.body.classList.contains('touch-mode')) {
+    document.body.classList.add('touch-mode');
+  }
+});
+window.addEventListener('pointermove', (e) => {
+  if (!dragging) return;
+  const dx = e.clientX - lastPX, dy = e.clientY - lastPY;
+  lastPX = e.clientX; lastPY = e.clientY;
+  camYaw -= dx * 0.0065;
+  camPitch = THREE.MathUtils.clamp(camPitch + dy * 0.005, 0.08, 1.25);
+});
+window.addEventListener('pointerup', () => { dragging = false; });
+dom.addEventListener('wheel', (e) => {
+  camDist = THREE.MathUtils.clamp(camDist + e.deltaY * 0.01, 5.5, 24);
+}, { passive: true });
+dom.addEventListener('contextmenu', e => e.preventDefault());
+
+// 移动端摇杆
+const joyEl = document.getElementById('joystick'), knobEl = document.getElementById('joy-knob');
+let joyActive = false, joyId = null, joyX = 0, joyY = 0;
+joyEl.addEventListener('pointerdown', (e) => { e.stopPropagation(); joyActive = true; joyId = e.pointerId; updateJoy(e); });
+window.addEventListener('pointermove', (e) => { if (joyActive && e.pointerId === joyId) updateJoy(e); });
+window.addEventListener('pointerup', (e) => {
+  if (joyActive && e.pointerId === joyId) { joyActive = false; joyX = joyY = 0; knobEl.style.left = '34px'; knobEl.style.top = '34px'; }
+});
+function updateJoy(e) {
+  const rect = joyEl.getBoundingClientRect();
+  let dx = e.clientX - (rect.left + rect.width / 2), dy = e.clientY - (rect.top + rect.height / 2);
+  const len = Math.hypot(dx, dy), max = 42;
+  if (len > max) { dx = dx / len * max; dy = dy / len * max; }
+  joyX = dx / max; joyY = dy / max;
+  knobEl.style.left = `${34 + dx}px`; knobEl.style.top = `${34 + dy}px`;
+}
+document.getElementById('jump-btn').addEventListener('pointerdown', (e) => { e.stopPropagation(); ensureAudio(); doJump(); });
+if ('ontouchstart' in window && navigator.maxTouchPoints > 0) document.body.classList.add('touch-mode');
+
+function doJump() {
+  if (player.sliding) { stopPlayerSlide(true); sfx.jump(); return; }
+  if (player.onGround || player.inWater) {
+    player.vel.y = player.inWater ? 12.5 : 11.2;
+    player.onGround = false;
+    sfx.jump();
+  }
+}
+function triggerDance() {
+  if (player.sliding) return;
+  player.danceTimer = 3.2;
+  showPlayerBubble('大家好呀，一起来玩滑梯！', 3.0);
+}
+// 玩家打招呼冒气泡（独立气泡元素）
+const playerBubbleEl = document.createElement('div');
+playerBubbleEl.className = 'bubble';
+playerBubbleEl.innerHTML = `<span class="b-name">我</span><span class="b-text">大家好呀，一起来玩滑梯！</span>`;
+bubbleLayer.appendChild(playerBubbleEl);
+let playerBubbleTimer = 0;
+function showPlayerBubble(text, dur = 3.4) {
+  playerBubbleEl.querySelector('.b-text').textContent = text;
+  playerBubbleTimer = dur;
+  playerBubbleEl.style.display = 'block';
+}
+
+/* ==================== 玩家物理更新 ==================== */
+const GRAVITY = 27;
+let wasInWater = false;
+
+function updatePlayer(dt, t) {
+  player.danceTimer = Math.max(0, player.danceTimer - dt);
+
+  if (player.sliding) {
+    updateSlideEntity(player, dt, true);
+    player.parts.group.position.copy(player.pos);
+    player.parts.group.rotation.y = player.heading;
+    // 在 animateZaizai 之后叠加滑道倾角
+    animateZaizai(player.parts, dt, t, { sliding: true });
+    player.parts.group.rotation.x = player.groupPitch || 0;
+    player.parts.group.rotation.z = -(player.sliding ? player.sliding.lateral : 0) * 0.18;
+  } else {
+    // 输入方向（镜头相对）
+    let ix = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joyX;
+    let iz = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0) + joyY;
+    const inputLen = Math.hypot(ix, iz);
+    if (inputLen > 1) { ix /= inputLen; iz /= inputLen; }
+
+    const fwdX = -Math.sin(camYaw), fwdZ = -Math.cos(camYaw);
+    const rightX = Math.cos(camYaw), rightZ = -Math.sin(camYaw);
+    let mx = rightX * ix - fwdX * iz;
+    let mz = rightZ * ix - fwdZ * iz;
+    const moveLen = Math.hypot(mx, mz);
+    if (moveLen > 1) { mx /= moveLen; mz /= moveLen; }
+
+    const baseSpeed = player.inWater ? 5.2 : 10.5;
+    const targetVx = mx * baseSpeed, targetVz = mz * baseSpeed;
+    const accel = player.onGround ? 14 : 6;
+    player.vel.x += (targetVx - player.vel.x) * Math.min(1, accel * dt);
+    player.vel.z += (targetVz - player.vel.z) * Math.min(1, accel * dt);
+
+    player.vel.y -= GRAVITY * dt;
+    player.pos.x += player.vel.x * dt;
+    player.pos.z += player.vel.z * dt;
+    player.pos.y += player.vel.y * dt;
+
+    // 岛屿边界
+    const islandR = Math.hypot(player.pos.x, player.pos.z);
+    if (islandR > 52) { player.pos.x *= 52 / islandR; player.pos.z *= 52 / islandR; }
+
+    // 高台侧面阻挡（在台下时不要穿墙）
+    const p = player.pos;
+    if (p.y < 10.6 && inPlatform(p.x, p.z)) {
+      // 如果在坡道顶端衔接区域跳过
+      if (!(inRamp(p.x, p.z) && p.y > rampHeight(p.z) - 1.5)) {
+        const dLeft = p.x - PLATFORM.minX, dRight = PLATFORM.maxX - p.x;
+        const dBack = p.z - PLATFORM.minZ, dFront = PLATFORM.maxZ - p.z;
+        const minD = Math.min(dLeft, dRight, dBack, dFront);
+        if (minD === dLeft) p.x = PLATFORM.minX - 0.1;
+        else if (minD === dRight) p.x = PLATFORM.maxX + 0.1;
+        else if (minD === dBack) p.z = PLATFORM.minZ - 0.1;
+        else p.z = PLATFORM.maxZ + 0.1;
+      }
+    }
+    // 坡道两侧栏杆防止掉下去（在坡道上时）
+    if (inRamp(p.x, p.z) && Math.abs(p.y - rampHeight(p.z)) < 1.4) {
+      p.x = THREE.MathUtils.clamp(p.x, RAMP.minX + 0.3, RAMP.maxX - 0.3);
+    }
+
+    // 地面支撑
+    const gY = groundHeightAt(p.x, p.z, p.y);
+    if (p.y <= gY + 0.08 && player.vel.y <= 0.1) {
+      player.pos.y = gY; player.vel.y = 0; player.onGround = true;
+    } else if (player.onGround && p.y - gY < 0.45 && player.vel.y <= 0) {
+      player.pos.y = gY; player.vel.y = 0;
+    } else {
+      player.onGround = false;
+    }
+
+    // 泳池状态
+    const dPool = poolDist(p.x, p.z);
+    player.inWater = dPool < POOL_C.r - 0.4 && p.y < WATER_Y - 0.25;
+    if (player.inWater) {
+      // 限制不要浮空
+      const minY = poolFloorY(p.x, p.z);
+      if (player.pos.y < minY) { player.pos.y = minY; player.vel.y = 0; player.onGround = true; }
+      if (!wasInWater) {
+        sfx.splash();
+        emitParticles(new THREE.Vector3(p.x, WATER_Y + 0.1, p.z), 24, '#aef2ff', { spread: 3.5, up: 6, size: 1.2, life: 0.8 });
+        if (player.vel.y <= 0) showPlayerBubble('扑通！好凉快呀～', 2.8);
+      }
+    }
+    wasInWater = player.inWater;
+
+    // 蹦床弹力
+    if (Math.hypot(p.x - TRAMPOLINE.x, p.z - TRAMPOLINE.z) < TRAMPOLINE.r && p.y < 1.15 && player.vel.y <= 1) {
+      player.pos.y = 1.15;
+      player.vel.y = 24;
+      player.onGround = false;
+      tone(200, 0.3, 'sine', 0.16, 0, 900);
+      emitParticles(p.clone(), 18, '#d5b8ff', { spread: 3, up: 4, size: 1, life: 0.7 });
+      showPlayerBubble('哇！飞起来啦～', 2.2);
+    }
+
+    // 高台滑梯入口检测
+    if (Math.abs(p.y - PLATFORM.y) < 1.0) {
+      for (const sl of slides) {
+        const d = Math.hypot(p.x - sl.entry.x, p.z - sl.entry.z);
+        if (d < 1.65) { startSlide(sl, player, true); break; }
+      }
+    }
+
+    // 朝向与动画
+    const hSpeed = Math.hypot(player.vel.x, player.vel.z);
+    if (hSpeed > 0.5) {
+      const targetH = Math.atan2(player.vel.x, player.vel.z);
+      let diff = targetH - player.heading;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      player.heading += diff * Math.min(1, dt * 12);
+    }
+    player.parts.group.position.copy(player.pos);
+    player.parts.group.rotation.y = player.heading;
+    player.parts.group.rotation.x = 0; player.parts.group.rotation.z = 0;
+    animateZaizai(player.parts, dt, t, {
+      speed: hSpeed, onGround: player.onGround, inWater: player.inWater, dance: player.danceTimer
+    });
+  }
+
+  // 检查拾取金币与星星
+  const centerPos = player.pos.clone().add(new THREE.Vector3(0, 1.0, 0));
+  for (const c of collectibles) {
+    if (!c.active) continue;
+    if (c.mesh.position.distanceToSquared(centerPos) < 4.2) {
+      collectItem(c, true);
+    }
+  }
+}
+
+function collectItem(c, isPlayer) {
+  c.active = false; c.respawn = 26;
+  c.mesh.visible = false;
+  emitParticles(c.mesh.position, c.type === 'star' ? 14 : 7, c.type === 'star' ? '#ffd84d' : '#ffca28', { spread: 2.2, up: 3.5, size: 0.85, life: 0.55, gravity: 8 });
+  if (isPlayer) {
+    if (c.type === 'coin') { stats.coins++; sfx.coin(); }
+    else { stats.stars++; sfx.star(); toast('捡到一颗大星星！', 1500); }
+    document.getElementById('coin-count').textContent = stats.coins;
+    document.getElementById('star-count').textContent = stats.stars;
+    checkMissions();
+  }
+}
+
+/* ==================== NPC 更新 ==================== */
+const projected = new THREE.Vector3();
+function projectBubble(el, worldPos) {
+  projected.copy(worldPos).project(camera);
+  if (projected.z > 1 || projected.z < -1) { el.style.display = 'none'; return; }
+  const x = (projected.x * 0.5 + 0.5) * innerWidth;
+  const y = (-projected.y * 0.5 + 0.5) * innerHeight;
+  if (x < -100 || x > innerWidth + 100 || y < -50 || y > innerHeight + 100) { el.style.display = 'none'; return; }
+  el.style.left = `${x}px`; el.style.top = `${y}px`;
+}
+
+function updateNPCs(dt, t) {
+  for (const n of npcs) {
+    let speed = 0, inWater = false, onGround = true;
+
+    if (n.mode === 'walk') {
+      if (!n.target) n.target = randomPointOnPlaza();
+      const dx = n.target.x - n.pos.x, dz = n.target.z - n.pos.z;
+      const d = Math.hypot(dx, dz);
+      n.danceTimer = Math.max(0, n.danceTimer - dt);
+      if (d < 0.8 || n.danceTimer > 0) {
+        speed = 0;
+        if (d < 0.8) {
+          if (Math.random() < 0.35) n.danceTimer = 1.8 + Math.random() * 2;
+          n.target = randomPointOnPlaza();
+        }
+      } else {
+        speed = 3.4 + (n.phase % 1) * 1.4;
+        const nx = dx / d, nz = dz / d;
+        n.pos.x += nx * speed * dt; n.pos.z += nz * speed * dt;
+        // 避开泳池、高台与坡道
+        if (poolDist(n.pos.x, n.pos.z) < POOL_C.r + 0.8 || inPlatform(n.pos.x, n.pos.z) || inRamp(n.pos.x, n.pos.z)) {
+          n.target = randomPointOnPlaza();
+        }
+        const th = Math.atan2(nx, nz);
+        let diff = th - n.heading;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        n.heading += diff * Math.min(1, dt * 8);
+      }
+      n.pos.y = 0;
+      // 和玩家靠近时打招呼
+      if (n.pos.distanceTo(player.pos) < 5.2 && n.bubbleShow <= 0 && n.bubbleCool <= 0) {
+        showBubble(n, NEAR_LINES[Math.floor(Math.random() * NEAR_LINES.length)], 3.2);
+        n.bubbleCool = 14 + Math.random() * 8;
+      }
+    } else if (n.mode === 'swim') {
+      n.swimAngle += n.swimSpeed * dt * 0.45;
+      n.pos.x = POOL_C.x + Math.cos(n.swimAngle) * n.swimR;
+      n.pos.z = POOL_C.z + Math.sin(n.swimAngle) * n.swimR;
+      n.pos.y = poolFloorY(n.pos.x, n.pos.z) + 0.12;
+      n.heading = n.swimAngle + (n.swimSpeed > 0 ? Math.PI * 0.85 : -Math.PI * 0.15);
+      inWater = true; speed = 2;
+    } else {
+      // 滑梯循环仔仔
+      if (n.slideState === 'sliding') {
+        if (!n.sliding) {
+          n.sliding = { slide: n.slide, u: n.slideU, speed: n.slideSpeed, lateral: (n.phase % 1 - 0.5) * 1.1 };
+        }
+        updateSlideEntity(n, dt, false);
+        n.groupPitch = n.groupPitch || 0;
+        speed = 0;
+        if (!n.sliding) {
+          // 到达滑道终点落水
+          n.slideState = 'afterSwim'; n.swimWait = 4 + Math.random() * 4;
+          n.pos.y = poolFloorY(n.pos.x, n.pos.z) + 0.15;
+          n.slide = null;
+          emitParticles(n.pos.clone(), 22, '#b8f5ff', { spread: 4, up: 6, size: 1.2, life: 0.8 });
+          if (Math.random() < 0.65) showBubble(n, '太好玩啦！再来一次！', 3.2);
+        } else {
+          n.slideU = n.sliding.u; n.slideSpeed = n.sliding.speed;
+        }
+      } else {
+        n.swimWait -= dt;
+        inWater = n.pos.y < WATER_Y && poolDist(n.pos.x, n.pos.z) < POOL_C.r;
+        if (inWater) {
+          n.pos.x += Math.sin(t * 0.8 + n.phase) * dt * 1.5;
+          n.pos.z += Math.cos(t * 0.7 + n.phase) * dt * 1.5;
+          n.pos.y += (poolFloorY(n.pos.x, n.pos.z) + 0.15 - n.pos.y) * dt * 4;
+        } else {
+          // 落在岸上就往水里走一点
+          const dy = poolFloorY(n.pos.x, n.pos.z) + 0.15;
+          n.pos.y += (dy - n.pos.y) * dt * 5;
+          n.pos.z += dt * 1.5;
+          inWater = true;
+        }
+        if (n.swimWait <= 0) startNpcSlideLoop(n, false);
+      }
+    }
+
+    n.bubbleShow -= dt; n.bubbleCool -= dt;
+    if (n.bubbleShow <= 0) {
+      n.bubbleEl.style.display = 'none';
+      if (n.bubbleCool <= 0) {
+        showBubble(n, IDLE_LINES[Math.floor(Math.random() * IDLE_LINES.length)], 3.5 + Math.random() * 2);
+        n.bubbleCool = 7 + Math.random() * 9;
+      }
+    }
+
+    n.parts.group.position.copy(n.pos);
+    n.parts.group.rotation.y = n.heading;
+    n.parts.group.rotation.x = 0; n.parts.group.rotation.z = 0;
+    animateZaizai(n.parts, dt, t, {
+      speed, onGround, inWater, sliding: n.mode === 'slide' && n.slideState === 'sliding', dance: n.danceTimer
+    });
+    if (n.mode === 'slide' && n.slideState === 'sliding') {
+      n.parts.group.rotation.x = n.groupPitch || 0;
+    }
+
+    // 只有气泡显示时才投影（距离镜头太远不显示）
+    if (n.bubbleShow > 0) {
+      const headPos = n.pos.clone().add(new THREE.Vector3(0, 2.95, 0));
+      if (headPos.distanceTo(camera.position) > 52) n.bubbleEl.style.display = 'none';
+      else projectBubble(n.bubbleEl, headPos);
+    }
+  }
+
+  // 玩家自己的气泡
+  if (playerBubbleTimer > 0) {
+    playerBubbleTimer -= dt;
+    playerBubbleEl.style.display = 'block';
+    projectBubble(playerBubbleEl, player.pos.clone().add(new THREE.Vector3(0, 3.05, 0)));
+  } else {
+    playerBubbleEl.style.display = 'none';
+  }
+}
+
+/* ==================== 收集物与场景动画 ==================== */
+function updateCollectibles(dt, t) {
+  for (const c of collectibles) {
+    if (!c.active) {
+      c.respawn -= dt;
+      if (c.respawn <= 0) { c.active = true; c.mesh.visible = true; c.scale = 0.01; }
+      continue;
+    }
+    c.scale += (1 - c.scale) * Math.min(1, dt * 8);
+    c.mesh.scale.setScalar(c.scale * (c.type === 'star' ? 1.05 + Math.sin(t * 3 + c.phase) * 0.08 : 1));
+    c.mesh.position.y = c.basePos.y + Math.sin(t * 2.5 + c.phase) * 0.16;
+    c.mesh.rotation.y += dt * (c.type === 'star' ? 2.4 : 3.4);
+  }
+}
+
+/* ==================== 换装间 UI ==================== */
+let currentTab = 'skin';
+const dressBody = document.getElementById('dress-body');
+const dressPanel = document.getElementById('dress-panel');
+
+function renderDressPanel() {
+  let html = '';
+  if (currentTab === 'skin') {
+    html += `<div class="opt-section-title">选择仔仔的肤色</div><div class="swatch-row">`;
+    SKINS.forEach((c, i) => {
+      html += `<div class="swatch ${playerCfg.skin === c ? 'selected' : ''}" data-kind="skin" data-val="${c}" style="background:${c}" title="${SKIN_NAMES[i]}"></div>`;
+    });
+    html += `</div><div class="opt-section-title">当前肤色：${SKIN_NAMES[SKINS.indexOf(playerCfg.skin)] || ''}</div>`;
+  } else if (currentTab === 'hair') {
+    html += `<div class="opt-section-title">发型款式</div><div class="pill-grid">`;
+    HAIR_STYLES.forEach((s, i) => {
+      html += `<button class="pill ${playerCfg.hairStyle === i ? 'selected' : ''}" data-kind="hairStyle" data-val="${i}">${s}</button>`;
+    });
+    html += `</div><div class="opt-section-title">发色</div><div class="swatch-row">`;
+    HAIR_COLORS.forEach(c => {
+      html += `<div class="swatch ${playerCfg.hairColor === c ? 'selected' : ''}" data-kind="hairColor" data-val="${c}" style="background:${c}"></div>`;
+    });
+    html += `</div>`;
+  } else if (currentTab === 'outfit') {
+    html += `<div class="opt-section-title">服装款式</div><div class="pill-grid">`;
+    OUTFIT_STYLES.forEach((s, i) => {
+      html += `<button class="pill ${playerCfg.outfitStyle === i ? 'selected' : ''}" data-kind="outfitStyle" data-val="${i}">${s}</button>`;
+    });
+    html += `</div><div class="opt-section-title">衣服颜色</div><div class="swatch-row">`;
+    OUTFIT_COLORS.forEach(c => {
+      html += `<div class="swatch ${playerCfg.outfitColor === c ? 'selected' : ''}" data-kind="outfitColor" data-val="${c}" style="background:${c}"></div>`;
+    });
+    html += `</div>`;
+  } else if (currentTab === 'acc') {
+    html += `<div class="opt-section-title">头饰</div><div class="pill-grid">`;
+    HEADGEARS.forEach((s, i) => {
+      html += `<button class="pill ${playerCfg.headgear === i ? 'selected' : ''}" data-kind="headgear" data-val="${i}">${s}</button>`;
+    });
+    html += `</div><div class="opt-section-title">随身配饰（泳圈下水超可爱）</div><div class="pill-grid">`;
+    ACCESSORIES.forEach((s, i) => {
+      html += `<button class="pill ${playerCfg.accessory === i ? 'selected' : ''}" data-kind="accessory" data-val="${i}">${s}</button>`;
+    });
+    html += `</div>`;
+  }
+  dressBody.innerHTML = html;
+}
+
+dressBody.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-kind]');
+  if (!el) return;
+  const kind = el.dataset.kind;
+  const val = ['hairStyle', 'outfitStyle', 'headgear', 'accessory'].includes(kind) ? Number(el.dataset.val) : el.dataset.val;
+  playerCfg[kind] = val;
+  spawnPlayerMesh();
+  stats.dressChanges++;
+  sfx.pop();
+  emitParticles(player.pos.clone().add(new THREE.Vector3(0, 1.5, 0)), 12, '#ffb8d1', { spread: 2, up: 3, life: 0.6, gravity: 4 });
+  renderDressPanel();
+  checkMissions();
+});
+
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentTab = btn.dataset.tab;
+    renderDressPanel();
+    sfx.pop();
+  });
+});
+
+const dressToggleBtn = document.getElementById('dress-toggle');
+function setDressOpen(open) {
+  dressPanel.classList.toggle('open', open);
+  dressToggleBtn.classList.toggle('active', open);
+}
+dressToggleBtn.addEventListener('click', () => { ensureAudio(); setDressOpen(!dressPanel.classList.contains('open')); });
+document.getElementById('dress-close').addEventListener('click', () => setDressOpen(false));
+
+document.getElementById('random-btn').addEventListener('click', () => {
+  playerCfg.skin = SKINS[Math.floor(Math.random() * SKINS.length)];
+  playerCfg.hairStyle = Math.floor(Math.random() * HAIR_STYLES.length);
+  playerCfg.hairColor = HAIR_COLORS[Math.floor(Math.random() * HAIR_COLORS.length)];
+  playerCfg.outfitStyle = Math.floor(Math.random() * OUTFIT_STYLES.length);
+  playerCfg.outfitColor = OUTFIT_COLORS[Math.floor(Math.random() * OUTFIT_COLORS.length)];
+  playerCfg.headgear = Math.floor(Math.random() * HEADGEARS.length);
+  playerCfg.accessory = Math.floor(Math.random() * ACCESSORIES.length);
+  spawnPlayerMesh();
+  stats.dressChanges++;
+  sfx.star();
+  renderDressPanel();
+  toast('随机搭配完成！看看新造型～');
+  checkMissions();
+});
+document.getElementById('dance-btn').addEventListener('click', () => { triggerDance(); });
+document.getElementById('wave-btn').addEventListener('click', () => { ensureAudio(); triggerDance(); });
+document.getElementById('cam-btn').addEventListener('click', () => { camYaw = 0; camPitch = 0.42; camDist = 11.5; });
+
+document.getElementById('sound-btn').addEventListener('click', () => {
+  ensureAudio();
+  soundOn = !soundOn;
+  document.getElementById('sound-btn').style.opacity = soundOn ? '1' : '0.5';
+});
+document.getElementById('hint-btn').addEventListener('click', () => {
+  const el = document.getElementById('hint-text');
+  el.style.display = el.style.display === 'none' ? '' : 'none';
+});
+renderDressPanel();
+
+/* ==================== 相机跟随 ==================== */
+const camTarget = new THREE.Vector3();
+function updateCamera(dt) {
+  camTarget.lerp(player.pos.clone().add(new THREE.Vector3(0, 1.8, 0)), Math.min(1, dt * 10));
+  const dist = player.sliding ? camDist * 1.15 + 2 : camDist;
+  const offset = new THREE.Vector3(
+    Math.sin(camYaw) * Math.cos(camPitch) * dist,
+    Math.sin(camPitch) * dist,
+    Math.cos(camYaw) * Math.cos(camPitch) * dist
+  );
+  camera.position.copy(camTarget).add(offset);
+  // 防止镜头钻进地下
+  camera.position.y = Math.max(camera.position.y, 1.4);
+  camera.lookAt(camTarget);
+}
+
+window.addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+/* ==================== 主循环 ==================== */
+camTarget.copy(player.pos).add(new THREE.Vector3(0, 1.8, 0));
+updateCamera(1);
+renderer.render(scene, camera);
+document.getElementById('loading').style.opacity = '0';
+setTimeout(() => { document.getElementById('loading').style.display = 'none'; }, 420);
+
+toast('欢迎来到仔仔水上乐园！绕到滑梯后面的彩虹坡道就能上去玩滑梯啦～', 5200);
+
+function loop() {
+  requestAnimationFrame(loop);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = clock.elapsedTime;
+
+  updatePlayer(dt, t);
+  updateNPCs(dt, t);
+  updateCollectibles(dt, t);
+  updateParticles(dt);
+
+  // 水面流动纹理滚动与波纹
+  slides.forEach(s => { s.waterTex.offset.y -= dt * 1.4; });
+  for (const r of ripples) {
+    const p = (t * 0.45 + r.phase) % 1;
+    r.mesh.scale.setScalar(0.5 + p * 3.2);
+    r.mesh.material.opacity = (1 - p) * 0.45;
+  }
+  poolWater.position.y = WATER_Y + Math.sin(t * 1.6) * 0.02;
+  for (const c of clouds) {
+    c.g.position.x += c.speed * dt;
+    if (c.g.position.x > 110) c.g.position.x = -110;
+  }
+  for (const b of balloons) {
+    b.g.position.y = b.baseY + Math.sin(t * 0.8 + b.phase) * 1.1;
+    b.g.rotation.y = Math.sin(t * 0.4 + b.phase) * 0.4;
+  }
+
+  updateCamera(dt);
+  renderer.render(scene, camera);
+}
+loop();
+</script>
+</body>
+</html>
